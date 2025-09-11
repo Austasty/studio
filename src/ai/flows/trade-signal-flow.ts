@@ -11,7 +11,6 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import {type NewsItem} from './curated-news-feed';
-import type { PairAnalysis } from '@/lib/types';
 import { TradingSignalSchema } from '@/lib/types';
 
 

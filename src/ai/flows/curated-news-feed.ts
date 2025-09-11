@@ -11,7 +11,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import {scrapeArticle} from './scrape-article-flow';
 import {generateTradeSignal} from './trade-signal-flow';
 import { PairAnalysis, PairAnalysisSchema } from '@/lib/types';
 
@@ -73,32 +72,7 @@ const curatedNewsFeedFlow = ai.defineFlow(
     const analysisResults = await Promise.allSettled(
       pairs.map(async pair => {
         const {output} = await curatedNewsFeedPrompt({pair});
-        if (!output?.newsItems || output.newsItems.length === 0) {
-          return null;
-        }
-
-        const scrapedItems = await Promise.allSettled(
-          output.newsItems.map(async item => {
-            try {
-              const article = await scrapeArticle({url: item.url});
-              return {
-                ...item,
-                content: article.content,
-              };
-            } catch (e) {
-              console.error(`Failed to scrape ${item.url}`, e);
-              // Return the item without content if scraping fails
-              return {
-                ...item,
-                content: undefined,
-              };
-            }
-          })
-        );
-
-        const newsItems = scrapedItems
-          .map(result => (result.status === 'fulfilled' ? result.value : null))
-          .filter((item): item is NewsItem => item !== null);
+        const newsItems = output?.newsItems || [];
 
         const tradeSignal = await generateTradeSignal({pair, newsItems});
 
