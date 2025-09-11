@@ -6,16 +6,34 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Filter } from 'lucide-react';
 
 const CURRENCY_PAIRS = [
-  'EUR/USD',
-  'GBP/USD',
-  'USD/JPY',
-  'USD/CHF',
+  'AUD/CAD',
+  'AUD/CHF',
+  'AUD/JPY',
+  'AUD/NZD',
   'AUD/USD',
-  'USD/CAD',
-  'NZD/USD',
-  'GBP/JPY',
-  'EUR/JPY',
+  'CAD/CHF',
+  'CAD/JPY',
+  'CHF/JPY',
+  'EUR/AUD',
+  'EUR/CAD',
+  'EUR/CHF',
   'EUR/GBP',
+  'EUR/JPY',
+  'EUR/NZD',
+  'EUR/USD',
+  'GBP/AUD',
+  'GBP/CAD',
+  'GBP/CHF',
+  'GBP/JPY',
+  'GBP/NZD',
+  'GBP/USD',
+  'NZD/CAD',
+  'NZD/CHF',
+  'NZD/JPY',
+  'NZD/USD',
+  'USD/CAD',
+  'USD/CHF',
+  'USD/JPY',
 ];
 
 type CurrencyFilterProps = {
@@ -43,7 +61,7 @@ export default function CurrencyFilter({
           <span>Filter by Currency Pair</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+      <CardContent className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-7">
         {CURRENCY_PAIRS.map((pair) => (
           <div key={pair} className="flex items-center space-x-2">
             <Checkbox
