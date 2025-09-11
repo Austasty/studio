@@ -48,6 +48,9 @@ const scrapeArticleFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await scrapeArticlePrompt(input);
-    return output!;
+    if (!output) {
+      return {content: ''};
+    }
+    return output;
   }
 );
