@@ -12,6 +12,8 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import {scrapeArticle} from './scrape-article-flow';
+import {generateTradeSignal} from './trade-signal-flow';
+import { PairAnalysis, PairAnalysisSchema } from '@/lib/types';
 
 const CuratedNewsFeedInputSchema = z.object({
   currencyPairs: z
@@ -34,38 +36,30 @@ const NewsItemSchema = z.object({
 });
 
 const CuratedNewsFeedOutputSchema = z.object({
-  newsItems: z.array(NewsItemSchema),
+  analysis: z.array(PairAnalysisSchema),
 });
 
 export type CuratedNewsFeedOutput = z.infer<typeof CuratedNewsFeedOutputSchema>;
 export type NewsItem = z.infer<typeof NewsItemSchema>;
 
-
-export async function getCuratedNewsFeed(input: CuratedNewsFeedInput): Promise<CuratedNewsFeedOutput> {
+export async function getCuratedNewsFeed(
+  input: CuratedNewsFeedInput
+): Promise<CuratedNewsFeedOutput> {
   return curatedNewsFeedFlow(input);
 }
 
 const curatedNewsFeedPrompt = ai.definePrompt({
   name: 'curatedNewsFeedPrompt',
-  input: {schema: CuratedNewsFeedInputSchema},
-  output: {schema: CuratedNewsFeedOutputSchema},
-  prompt: `You are an expert Forex trading analyst. Your task is to provide a highly curated feed of economic news events that present actionable trading opportunities for the following currency pairs: {{{currencyPairs}}}.
+  input: {schema: z.object({pair: z.string()})},
+  output: {schema: z.object({newsItems: z.array(NewsItemSchema)})},
+  prompt: `You are an expert Forex trading analyst. Your task is to provide a highly curated feed of economic news events that present actionable trading opportunities for the following currency pair: {{{pair}}}.
 
   Focus exclusively on news that is known to cause significant market volatility and is directly relevant to a trader's decision-making process. Filter out noise and minor events.
   For each event, classify its potential impact as high, medium, or low based on its potential to move the market. Provide a title, URL, a concise summary, and the impact classification.
   Do not include any events from before today.
 
-  The response should be formatted as a JSON array of news items:
-  {
-    "newsItems": [
-      {
-        "title": "News Title",
-        "url": "https://example.com/news-article",
-        "summary": "Brief summary of the news item.",
-        "impact": "high|medium|low"
-      }
-    ]
-  }`,
+  The response should be formatted as a JSON array of news items.
+  `,
 });
 
 const curatedNewsFeedFlow = ai.defineFlow(
@@ -75,34 +69,51 @@ const curatedNewsFeedFlow = ai.defineFlow(
     outputSchema: CuratedNewsFeedOutputSchema,
   },
   async input => {
-    const {output} = await curatedNewsFeedPrompt(input);
-    if (!output?.newsItems) {
-      return {newsItems: []};
-    }
-
-    const scrapedItems = await Promise.allSettled(
-      output.newsItems.map(async item => {
-        try {
-          const article = await scrapeArticle({url: item.url});
-          return {
-            ...item,
-            content: article.content,
-          };
-        } catch (e) {
-          console.error(`Failed to scrape ${item.url}`, e);
-          // Return the item without content if scraping fails
-          return {
-            ...item,
-            content: undefined,
-          };
+    const pairs = input.currencyPairs.split(',').map(p => p.trim());
+    const analysisResults = await Promise.allSettled(
+      pairs.map(async pair => {
+        const {output} = await curatedNewsFeedPrompt({pair});
+        if (!output?.newsItems || output.newsItems.length === 0) {
+          return null;
         }
+
+        const scrapedItems = await Promise.allSettled(
+          output.newsItems.map(async item => {
+            try {
+              const article = await scrapeArticle({url: item.url});
+              return {
+                ...item,
+                content: article.content,
+              };
+            } catch (e) {
+              console.error(`Failed to scrape ${item.url}`, e);
+              // Return the item without content if scraping fails
+              return {
+                ...item,
+                content: undefined,
+              };
+            }
+          })
+        );
+
+        const newsItems = scrapedItems
+          .map(result => (result.status === 'fulfilled' ? result.value : null))
+          .filter((item): item is NewsItem => item !== null);
+
+        const tradeSignal = await generateTradeSignal({pair, newsItems});
+
+        return {
+          pair,
+          ...tradeSignal,
+          newsItems,
+        };
       })
     );
 
-    const newsItems = scrapedItems
+    const analysis = analysisResults
       .map(result => (result.status === 'fulfilled' ? result.value : null))
-      .filter((item): item is NewsItem => item !== null);
+      .filter((item): item is PairAnalysis => item !== null);
 
-    return {newsItems};
+    return {analysis};
   }
 );

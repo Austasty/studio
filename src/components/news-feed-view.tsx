@@ -1,19 +1,28 @@
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, TrendingUp } from 'lucide-react';
 
 import { getCuratedNewsFeed } from '@/ai/flows/curated-news-feed';
-import type { NewsItem } from '@/lib/types';
+import type { PairAnalysis } from '@/lib/types';
 import CurrencyFilter from '@/components/currency-filter';
-import NewsCard from '@/components/news-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
+import PairAnalysisCard from './pair-analysis-card';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from './ui/accordion';
 
 export default function NewsFeedView() {
-  const [selectedPairs, setSelectedPairs] = useState<string[]>(['EUR/USD', 'USD/JPY']);
-  const [news, setNews] = useState<NewsItem[]>([]);
+  const [selectedPairs, setSelectedPairs] = useState<string[]>([
+    'EUR/USD',
+    'USD/JPY',
+  ]);
+  const [analysis, setAnalysis] = useState<PairAnalysis[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -22,7 +31,7 @@ export default function NewsFeedView() {
     startTransition(async () => {
       setError(null);
       if (selectedPairs.length === 0) {
-        setNews([]);
+        setAnalysis([]);
         return;
       }
 
@@ -30,7 +39,7 @@ export default function NewsFeedView() {
         const result = await getCuratedNewsFeed({
           currencyPairs: selectedPairs.join(', '),
         });
-        setNews(result.newsItems);
+        setAnalysis(result.analysis);
       } catch (e) {
         console.error(e);
         setError('Failed to fetch news feed. Please try again later.');
@@ -45,22 +54,29 @@ export default function NewsFeedView() {
 
   return (
     <div className="space-y-8">
-      <CurrencyFilter selectedPairs={selectedPairs} onChange={setSelectedPairs} />
+      <CurrencyFilter
+        selectedPairs={selectedPairs}
+        onChange={setSelectedPairs}
+      />
 
       <div className="space-y-4">
-        <h2 className="text-2xl font-bold tracking-tight">
-          High-Impact Events
+        <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          <TrendingUp className="w-6 h-6 text-primary" />
+          <span>Trading Signals & News</span>
         </h2>
-        
+
         {isPending && (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="flex flex-col space-y-3">
-                <Skeleton className="h-[125px] w-full rounded-xl" />
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-[250px]" />
-                  <Skeleton className="h-4 w-[200px]" />
+          <div className="space-y-4">
+            {[...Array(2)].map((_, i) => (
+              <div key={i} className="p-4 border rounded-lg">
+                <Skeleton className="h-8 w-1/4 mb-4" />
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                  <Skeleton className="h-20 w-full" />
+                  <Skeleton className="h-20 w-full" />
+                  <Skeleton className="h-20 w-full" />
+                  <Skeleton className="h-20 w-full" />
                 </div>
+                <Skeleton className="h-8 w-full mt-6" />
               </div>
             ))}
           </div>
@@ -73,23 +89,31 @@ export default function NewsFeedView() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        
-        {!isPending && !error && news.length === 0 && (
-           <Alert>
+
+        {!isPending && !error && analysis.length === 0 && (
+          <Alert>
             <AlertCircle className="w-4 h-4" />
-            <AlertTitle>No Events Found</AlertTitle>
+            <AlertTitle>No Signals Found</AlertTitle>
             <AlertDescription>
-              There are no high-impact news events for the selected pairs at the moment.
+              There are no actionable trading signals for the selected pairs at
+              the moment.
             </AlertDescription>
           </Alert>
         )}
-        
-        {!isPending && !error && news.length > 0 && (
-           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {news.map((item, index) => (
-              <NewsCard key={`${item.title}-${index}`} item={item} />
+
+        {!isPending && !error && analysis.length > 0 && (
+          <Accordion type="multiple" defaultValue={analysis.map(a => a.pair)} className="space-y-4">
+            {analysis.map(pairAnalysis => (
+              <AccordionItem key={pairAnalysis.pair} value={pairAnalysis.pair} className="border rounded-lg">
+                <AccordionTrigger className="p-4 text-xl font-bold hover:no-underline">
+                  {pairAnalysis.pair} Analysis
+                </AccordionTrigger>
+                <AccordionContent className="p-4 pt-0">
+                  <PairAnalysisCard analysis={pairAnalysis} />
+                </AccordionContent>
+              </AccordionItem>
             ))}
-          </div>
+          </Accordion>
         )}
       </div>
     </div>

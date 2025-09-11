@@ -3,3 +3,4 @@ config();
 
 import '@/ai/flows/curated-news-feed.ts';
 import '@/ai/flows/scrape-article-flow.ts';
+import '@/ai/flows/trade-signal-flow.ts';
