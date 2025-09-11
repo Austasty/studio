@@ -49,10 +49,10 @@ const curatedNewsFeedPrompt = ai.definePrompt({
   name: 'curatedNewsFeedPrompt',
   input: {schema: CuratedNewsFeedInputSchema},
   output: {schema: CuratedNewsFeedOutputSchema},
-  prompt: `You are a financial news aggregator specializing in Forex news.
+  prompt: `You are an expert Forex trading analyst. Your task is to provide a highly curated feed of economic news events that present actionable trading opportunities for the following currency pairs: {{{currencyPairs}}}.
 
-  Provide a comprehensive feed of all economic news events directly affecting the following currency pairs: {{{currencyPairs}}}.
-  Include all news items and classify their potential impact as high, medium, or low. For each item, provide a title, URL, summary, and its impact.
+  Focus exclusively on news that is known to cause significant market volatility and is directly relevant to a trader's decision-making process. Filter out noise and minor events.
+  For each event, classify its potential impact as high, medium, or low based on its potential to move the market. Provide a title, URL, a concise summary, and the impact classification.
   Do not include any events from before today.
 
   The response should be formatted as a JSON array of news items:
