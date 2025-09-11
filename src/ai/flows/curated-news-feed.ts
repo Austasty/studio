@@ -76,7 +76,7 @@ const curatedNewsFeedFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await curatedNewsFeedPrompt(input);
-    if (!output) {
+    if (!output?.newsItems) {
       return {newsItems: []};
     }
 
