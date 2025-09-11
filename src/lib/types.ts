@@ -1,3 +1,3 @@
-import { type CuratedNewsFeedOutput } from '@/ai/flows/curated-news-feed';
+import { type NewsItem as NewsItemType } from '@/ai/flows/curated-news-feed';
 
-export type NewsItem = CuratedNewsFeedOutput['newsItems'][number];
+export type NewsItem = NewsItemType;
