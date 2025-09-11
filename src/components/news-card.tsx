@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 
-import type { NewsItem } from '@/lib/types';
+import type { NewsItem } from '@/ai/flows/curated-news-feed';
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
@@ -174,7 +174,7 @@ export default function NewsCard({ item }: NewsCardProps) {
                   <div className="prose prose-invert max-w-none">
                     <div
                       dangerouslySetInnerHTML={{
-                        __html: item.content.replace(/\n/g, '<br />'),
+                        __html: item.content.replace(/[*#]/g, '').replace(/\n/g, '<br />'),
                       }}
                     />
                   </div>
