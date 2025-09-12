@@ -11,8 +11,8 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import {type NewsItem} from './curated-news-feed';
-import { TradingSignalSchema } from '@/lib/types';
-
+import {TradingSignalSchema} from '@/lib/types';
+import {getCurrentPrice} from '../tools/get-current-price';
 
 const NewsItemForSignalSchema = z.object({
   title: z.string(),
@@ -42,23 +42,26 @@ const tradeSignalPrompt = ai.definePrompt({
   name: 'tradeSignalPrompt',
   input: {schema: TradeSignalInputSchema},
   output: {schema: TradeSignalOutputSchema},
+  tools: [getCurrentPrice],
   prompt: `You are an expert Forex trading analyst and financial advisor. Your task is to provide a clear, actionable trading signal for the currency pair {{{pair}}} based on the provided news items.
 
-Analyze the collective impact of the following news items:
+First, get the current market price for the pair using the getCurrentPrice tool.
+
+Then, analyze the collective impact of the following news items:
 {{#each newsItems}}
 - Title: {{{title}}}
   Summary: {{{summary}}}
   Impact: {{{impact}}}
 {{/each}}
 
-Based on your analysis, generate a trading signal that includes:
+Based on your analysis of the news and the current price, generate a trading signal that includes:
 1.  A clear summary of your recommendation (e.g., "Strong Buy", "Weak Sell").
 2.  A specific Take Profit (TP) price.
 3.  A specific Stop Loss (SL) price.
 4.  A key Support Zone (as a price range).
 5.  A key Resistance Zone (as a price range).
 
-You must provide a concrete trading plan. Do not be vague. Your analysis should be based on the likely market reaction to the news provided. Assume current market price is a reasonable entry point.
+You must provide a concrete trading plan. Do not be vague. Your analysis should be based on the likely market reaction to the news provided. Use the current price you fetched as the baseline for your entry point and calculations.
 `,
 });
 
