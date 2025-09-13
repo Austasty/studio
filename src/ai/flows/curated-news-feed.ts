@@ -18,6 +18,7 @@ const CuratedNewsFeedInputSchema = z.object({
   currencyPairs: z
     .string()
     .describe('The currency pairs to filter news for, e.g., EUR/USD, GBP/JPY.'),
+    strategy: z.string().optional().describe('The user-defined trading strategy or EA logic.'),
 });
 
 export type CuratedNewsFeedInput = z.infer<typeof CuratedNewsFeedInputSchema>;
@@ -74,7 +75,7 @@ const curatedNewsFeedFlow = ai.defineFlow(
         const {output} = await curatedNewsFeedPrompt({pair});
         const newsItems = output?.newsItems || [];
 
-        const tradeSignal = await generateTradeSignal({pair, newsItems});
+        const tradeSignal = await generateTradeSignal({pair, newsItems, strategy: input.strategy});
 
         return {
           pair,

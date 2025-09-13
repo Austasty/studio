@@ -23,6 +23,7 @@ const NewsItemForSignalSchema = z.object({
 const TradeSignalInputSchema = z.object({
   pair: z.string(),
   newsItems: z.array(NewsItemForSignalSchema),
+  strategy: z.string().optional(),
 });
 
 const TradeSignalOutputSchema = z.object({
@@ -54,8 +55,14 @@ Then, analyze the collective impact of the following news items:
   Impact: {{{impact}}}
 {{/each}}
 
-Based on your analysis of the news and the current price, generate a trading signal that includes:
-1.  A clear summary of your recommendation (e.g., "Strong Buy", "Weak Sell").
+{{#if strategy}}
+Most importantly, you MUST strictly adhere to the user's provided trading strategy (EA logic):
+"{{{strategy}}}"
+If the news analysis contradicts the user's strategy, you must state that no signal can be generated that conforms to the provided rules.
+{{/if}}
+
+Based on your analysis of the news, the current price, and the user's strategy (if provided), generate a trading signal that includes:
+1.  A clear summary of your recommendation (e.g., "Strong Buy", "Weak Sell", or "No Signal - Rules not met").
 2.  A specific Take Profit (TP) price.
 3.  A specific Stop Loss (SL) price.
 4.  A key Support Zone (as a price range).
