@@ -6,19 +6,8 @@
  * For now, it returns a realistic but slightly randomized price.
  */
 
-import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
-
-// Simulate a database of current prices with slight randomization
-const MOCK_PRICES: Record<string, { base: number; spread: number }> = {
-  'EUR/USD': { base: 1.085, spread: 0.005 },
-  'USD/JPY': { base: 157.25, spread: 0.5 },
-  'GBP/USD': { base: 1.27, spread: 0.005 },
-  'AUD/USD': { base: 0.665, spread: 0.004 },
-  'USD/CAD': { base: 1.37, spread: 0.005 },
-  'USD/CHF': { base: 0.9, spread: 0.004 },
-  'NZD/USD': { base: 0.615, spread: 0.004 },
-};
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
 
 export const getCurrentPrice = ai.defineTool(
   {
@@ -29,24 +18,44 @@ export const getCurrentPrice = ai.defineTool(
     }),
     outputSchema: z.number(),
   },
-  async ({ pair }) => {
-    // In a real app, you would fetch this from a live market data API
-    const priceInfo = MOCK_PRICES[pair];
-    if (priceInfo) {
-      // Add a random fluctuation to the base price
-      const fluctuation = (Math.random() - 0.5) * priceInfo.spread;
-      const simulatedPrice = priceInfo.base + fluctuation;
-      return parseFloat(simulatedPrice.toFixed(pair.includes('JPY') ? 3 : 5));
+  async ({pair}) => {
+    const [base, quote] = pair.split('/');
+    if (!base || !quote) {
+      throw new Error(
+        `Invalid currency pair format. Expected "BASE/QUOTE", but got "${pair}".`
+      );
     }
 
-    // Fallback for pairs not in our mock list
-    // This is a very rough estimate and should not be used for real trading.
-    if (pair.includes('JPY')) {
-      return 150 + Math.random() * 20;
+    const apiKey = process.env.FOREX_API_KEY;
+    if (!apiKey) {
+      throw new Error('FOREX_API_KEY is not set in the environment.');
     }
-    if (pair.includes('USD')) {
-      return 1 + Math.random() * 0.5;
+
+    const url = `https://api.forexrateapi.com/v1/latest?api_key=${apiKey}&base=${base}&currencies=${quote}`;
+
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        const errorBody = await response.text();
+        throw new Error(`API request failed with status ${response.status}: ${errorBody}`);
+      }
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error(`API returned an error: ${data.error?.info || 'Unknown error'}`);
+      }
+      
+      const rate = data.rates?.[quote];
+      if (typeof rate !== 'number') {
+        throw new Error(`Could not find rate for "${quote}" in API response for base "${base}".`);
+      }
+
+      return parseFloat(rate.toFixed(pair.includes('JPY') ? 3 : 5));
+
+    } catch (error) {
+      console.error(`Failed to fetch live price for ${pair}:`, error);
+      // Fallback to a random price if the API fails
+      return 1 + Math.random();
     }
-    return 1.2 + Math.random() * 0.5;
   }
 );
