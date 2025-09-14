@@ -123,7 +123,7 @@ export default function PairAnalysisCard({
                 <p className="text-xl font-bold">{tradingSignal.supportZone}</p>
               </Card>
               <Card className="p-4 bg-secondary">
-                <p className="mb-1 text-sm text-muted-foreground">
+                <p className="mb-1 text-muted-foreground text-sm">
                   Resistance Zone
                 </p>
                 <p className="text-xl font-bold">
