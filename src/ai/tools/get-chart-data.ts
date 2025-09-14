@@ -55,8 +55,8 @@ export const getChartData = ai.defineTool(
       }
       
       const rates = data.rates;
-      if (!rates) {
-        throw new Error(`Could not find rates in API response for timeframe query.`);
+      if (!rates || Object.keys(rates).length === 0) {
+        return `No historical chart data could be found for ${pair} on the ${timeframe} timeframe. The API returned no rates.`;
       }
 
       // Format the data into a string that the AI can easily parse.
