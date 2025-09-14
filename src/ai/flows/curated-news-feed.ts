@@ -1,4 +1,3 @@
-// src/ai/flows/curated-news-feed.ts
 'use server';
 
 /**
@@ -11,14 +10,11 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import {generateTradeSignal} from './trade-signal-flow';
-import { PairAnalysis, PairAnalysisSchema } from '@/lib/types';
 
 const CuratedNewsFeedInputSchema = z.object({
   currencyPairs: z
     .string()
     .describe('The currency pairs to filter news for, e.g., EUR/USD, GBP/JPY.'),
-    strategy: z.string().optional().describe('The user-defined trading strategy or EA logic.'),
 });
 
 export type CuratedNewsFeedInput = z.infer<typeof CuratedNewsFeedInputSchema>;
@@ -35,12 +31,18 @@ const NewsItemSchema = z.object({
   content: z.string().optional().describe('The full content of the article.'),
 });
 
+const PairNewsSchema = z.object({
+  pair: z.string(),
+  newsItems: z.array(NewsItemSchema),
+});
+
 const CuratedNewsFeedOutputSchema = z.object({
-  analysis: z.array(PairAnalysisSchema),
+  pairsNews: z.array(PairNewsSchema),
 });
 
 export type CuratedNewsFeedOutput = z.infer<typeof CuratedNewsFeedOutputSchema>;
 export type NewsItem = z.infer<typeof NewsItemSchema>;
+export type PairNews = z.infer<typeof PairNewsSchema>;
 
 export async function getCuratedNewsFeed(
   input: CuratedNewsFeedInput
@@ -70,25 +72,21 @@ const curatedNewsFeedFlow = ai.defineFlow(
   },
   async input => {
     const pairs = input.currencyPairs.split(',').map(p => p.trim());
-    const analysisResults = await Promise.allSettled(
+    const newsResults = await Promise.allSettled(
       pairs.map(async pair => {
         const {output} = await curatedNewsFeedPrompt({pair});
         const newsItems = output?.newsItems || [];
-
-        const tradeSignal = await generateTradeSignal({pair, newsItems, strategy: input.strategy});
-
         return {
           pair,
-          ...tradeSignal,
           newsItems,
         };
       })
     );
 
-    const analysis = analysisResults
+    const pairsNews = newsResults
       .map(result => (result.status === 'fulfilled' ? result.value : null))
-      .filter((item): item is PairAnalysis => item !== null);
+      .filter((item): item is PairNews => item !== null);
 
-    return {analysis};
+    return {pairsNews};
   }
 );

@@ -4,7 +4,7 @@ import { useState, useEffect, useTransition } from 'react';
 import { AlertCircle, Bot, TrendingUp } from 'lucide-react';
 
 import { getCuratedNewsFeed } from '@/ai/flows/curated-news-feed';
-import type { PairAnalysis } from '@/lib/types';
+import type { PairNews } from '@/ai/flows/curated-news-feed';
 import CurrencyFilter from '@/components/currency-filter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -27,25 +27,25 @@ export default function NewsFeedView() {
     'USD/JPY',
   ]);
   const [strategy, setStrategy] = useState('');
-  const [analysis, setAnalysis] = useState<PairAnalysis[]>([]);
+  const [pairsNews, setPairsNews] = useState<PairNews[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [isNewsPending, startNewsTransition] = useTransition();
+  const [refreshKey, setRefreshKey] = useState(0); // Used to force re-fetch of signals
   const { toast } = useToast();
 
-  const handleFetchData = () => {
-    startTransition(async () => {
+  const handleFetchNews = () => {
+    startNewsTransition(async () => {
       setError(null);
       if (selectedPairs.length === 0) {
-        setAnalysis([]);
+        setPairsNews([]);
         return;
       }
 
       try {
         const result = await getCuratedNewsFeed({
-          currencyPairs: selectedPairs.join(', '),
-          strategy: strategy || undefined,
+          currencyPairs: selectedPairs.join(','),
         });
-        setAnalysis(result.analysis);
+        setPairsNews(result.pairsNews);
       } catch (e) {
         console.error(e);
         setError('Failed to fetch news feed. Please try again later.');
@@ -58,11 +58,15 @@ export default function NewsFeedView() {
     });
   };
 
+  const handleApplyStrategy = () => {
+    // Force re-fetch of signals by updating the key
+    setRefreshKey(prev => prev + 1);
+  };
+
   useEffect(() => {
-    // Initial fetch without strategy
-    handleFetchData();
+    handleFetchNews();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPairs]); // Only refetch when pairs change
+  }, [selectedPairs]);
 
   return (
     <div className="space-y-8">
@@ -87,13 +91,11 @@ export default function NewsFeedView() {
               id="strategy-input"
               placeholder="e.g., 'Only trade during the London session. Prefer trades with a risk/reward ratio of at least 1:2. Avoid trading during major news releases.'"
               value={strategy}
-              onChange={(e) => setStrategy(e.target.value)}
+              onChange={e => setStrategy(e.target.value)}
               className="mt-2"
             />
           </div>
-          <Button onClick={handleFetchData} disabled={isPending}>
-            {isPending ? 'Applying...' : 'Apply Strategy & Refresh'}
-          </Button>
+          <Button onClick={handleApplyStrategy}>Apply Strategy & Refresh</Button>
         </CardContent>
       </Card>
 
@@ -103,24 +105,18 @@ export default function NewsFeedView() {
           <span>Trading Signals & News</span>
         </h2>
 
-        {isPending && (
+        {isNewsPending && (
           <div className="space-y-4">
             {[...Array(2)].map((_, i) => (
               <div key={i} className="p-4 border rounded-lg">
-                <Skeleton className="h-8 w-1/4 mb-4" />
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                  <Skeleton className="h-20 w-full" />
-                  <Skeleton className="h-20 w-full" />
-                  <Skeleton className="h-20 w-full" />
-                  <Skeleton className="h-20 w-full" />
-                </div>
-                <Skeleton className="h-8 w-full mt-6" />
+                <Skeleton className="w-1/4 h-8 mb-4" />
+                <Skeleton className="w-full h-20" />
               </div>
             ))}
           </div>
         )}
 
-        {!isPending && error && (
+        {!isNewsPending && error && (
           <Alert variant="destructive">
             <AlertCircle className="w-4 h-4" />
             <AlertTitle>Error</AlertTitle>
@@ -128,34 +124,37 @@ export default function NewsFeedView() {
           </Alert>
         )}
 
-        {!isPending && !error && analysis.length === 0 && (
+        {!isNewsPending && !error && pairsNews.length === 0 && (
           <Alert>
             <AlertCircle className="w-4 h-4" />
-            <AlertTitle>No Signals Found</AlertTitle>
+            <AlertTitle>No News Found</AlertTitle>
             <AlertDescription>
-              There are no actionable trading signals for the selected pairs and strategy at
-              the moment.
+              There is no relevant news for the selected pairs at the moment.
             </AlertDescription>
           </Alert>
         )}
 
-        {!isPending && !error && analysis.length > 0 && (
+        {!isNewsPending && !error && pairsNews.length > 0 && (
           <Accordion
             type="multiple"
-            defaultValue={analysis.map(a => a.pair)}
+            defaultValue={pairsNews.map(p => p.pair)}
             className="space-y-4"
           >
-            {analysis.map(pairAnalysis => (
+            {pairsNews.map(pairNews => (
               <AccordionItem
-                key={pairAnalysis.pair}
-                value={pairAnalysis.pair}
+                key={pairNews.pair}
+                value={pairNews.pair}
                 className="border rounded-lg"
               >
                 <AccordionTrigger className="p-4 text-xl font-bold hover:no-underline">
-                  {pairAnalysis.pair} Analysis
+                  {pairNews.pair} Analysis
                 </AccordionTrigger>
                 <AccordionContent className="p-4 pt-0">
-                  <PairAnalysisCard analysis={pairAnalysis} />
+                  <PairAnalysisCard
+                    key={`${pairNews.pair}-${refreshKey}`}
+                    pairNews={pairNews}
+                    strategy={strategy}
+                  />
                 </AccordionContent>
               </AccordionItem>
             ))}

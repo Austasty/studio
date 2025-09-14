@@ -1,36 +1,69 @@
 'use client';
-
+import { useTransition, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Loader2,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import type { PairAnalysis } from '@/lib/types';
+
+import type { PairNews } from '@/ai/flows/curated-news-feed';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import NewsCard from './news-card';
+import {
+  generateTradeSignal,
+  type TradeSignalOutput,
+} from '@/ai/flows/trade-signal-flow';
+import { Skeleton } from './ui/skeleton';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 type PairAnalysisCardProps = {
-  analysis: PairAnalysis;
+  pairNews: PairNews;
+  strategy?: string;
 };
 
-export default function PairAnalysisCard({ analysis }: PairAnalysisCardProps) {
-  const isBuy = analysis.tradingSignal.summary
-    .toLowerCase()
-    .includes('buy');
-  const isSell = analysis.tradingSignal.summary
-    .toLowerCase()
-    .includes('sell');
+export default function PairAnalysisCard({
+  pairNews,
+  strategy,
+}: PairAnalysisCardProps) {
+  const [signal, setSignal] = useState<TradeSignalOutput | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    startTransition(async () => {
+      setError(null);
+      try {
+        const result = await generateTradeSignal({
+          pair: pairNews.pair,
+          newsItems: pairNews.newsItems,
+          strategy: strategy || undefined,
+        });
+        setSignal(result);
+      } catch (e) {
+        console.error('Failed to generate signal:', e);
+        setError('The AI failed to generate a trading signal. This might be a temporary issue.');
+      }
+    });
+  }, [pairNews, strategy]);
+
+  const tradingSignal = signal?.tradingSignal;
+
+  const isBuy = tradingSignal?.summary.toLowerCase().includes('buy');
+  const isSell = tradingSignal?.summary.toLowerCase().includes('sell');
 
   const getSummaryVariant = () => {
-    if (isBuy && analysis.tradingSignal.summary.toLowerCase().includes('strong')) {
+    if (!tradingSignal) return 'bg-secondary';
+    if (isBuy && tradingSignal.summary.toLowerCase().includes('strong')) {
       return 'bg-green-600 hover:bg-green-600/90';
     }
     if (isBuy) {
       return 'bg-green-500 hover:bg-green-500/90';
     }
-    if (isSell && analysis.tradingSignal.summary.toLowerCase().includes('strong')) {
+    if (isSell && tradingSignal.summary.toLowerCase().includes('strong')) {
       return 'bg-red-600 hover:bg-red-600/90';
     }
     if (isSell) {
@@ -39,63 +72,74 @@ export default function PairAnalysisCard({ analysis }: PairAnalysisCardProps) {
     return 'bg-secondary';
   };
 
-
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span>Trading Signal</span>
-            <Badge className={getSummaryVariant()}>
-              {isBuy && <TrendingUp className="w-4 h-4 mr-2" />}
-              {isSell && <TrendingDown className="w-4 h-4 mr-2" />}
-              {analysis.tradingSignal.summary}
-            </Badge>
+            {isPending && <Loader2 className="w-5 h-5 animate-spin" />}
+            {tradingSignal && (
+              <Badge className={getSummaryVariant()}>
+                {isBuy && <TrendingUp className="w-4 h-4 mr-2" />}
+                {isSell && <TrendingDown className="w-4 h-4 mr-2" />}
+                {tradingSignal.summary}
+              </Badge>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="p-4 bg-secondary">
-            <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
-              <ArrowUp className="w-4 h-4 text-green-500" />
-              <span>Take Profit</span>
-            </div>
-            <p className="text-xl font-bold">
-              {analysis.tradingSignal.takeProfit}
-            </p>
-          </Card>
-          <Card className="p-4 bg-secondary">
-            <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
-              <ArrowDown className="w-4 h-4 text-red-500" />
-              <span>Stop Loss</span>
-            </div>
-            <p className="text-xl font-bold">
-              {analysis.tradingSignal.stopLoss}
-            </p>
-          </Card>
-          <Card className="p-4 bg-secondary">
-            <p className="mb-1 text-sm text-muted-foreground">Support Zone</p>
-            <p className="text-xl font-bold">
-              {analysis.tradingSignal.supportZone}
-            </p>
-          </Card>
-          <Card className="p-4 bg-secondary">
-            <p className="mb-1 text-sm text-muted-foreground">
-              Resistance Zone
-            </p>
-            <p className="text-xl font-bold">
-              {analysis.tradingSignal.resistanceZone}
-            </p>
-          </Card>
+          {isPending &&
+            [...Array(4)].map((_, i) => (
+              <Skeleton key={i} className="w-full h-24" />
+            ))}
+          {error && (
+             <Alert variant="destructive" className="col-span-full">
+                <AlertTriangle className="w-4 h-4" />
+                <AlertTitle>Signal Generation Failed</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {tradingSignal && (
+            <>
+              <Card className="p-4 bg-secondary">
+                <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
+                  <ArrowUp className="w-4 h-4 text-green-500" />
+                  <span>Take Profit</span>
+                </div>
+                <p className="text-xl font-bold">{tradingSignal.takeProfit}</p>
+              </Card>
+              <Card className="p-4 bg-secondary">
+                <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
+                  <ArrowDown className="w-4 h-4 text-red-500" />
+                  <span>Stop Loss</span>
+                </div>
+                <p className="text-xl font-bold">{tradingSignal.stopLoss}</p>
+              </Card>
+              <Card className="p-4 bg-secondary">
+                <p className="mb-1 text-sm text-muted-foreground">
+                  Support Zone
+                </p>
+                <p className="text-xl font-bold">{tradingSignal.supportZone}</p>
+              </Card>
+              <Card className="p-4 bg-secondary">
+                <p className="mb-1 text-sm text-muted-foreground">
+                  Resistance Zone
+                </p>
+                <p className="text-xl font-bold">
+                  {tradingSignal.resistanceZone}
+                </p>
+              </Card>
+            </>
+          )}
         </CardContent>
       </Card>
 
       <div>
-        <h3 className="mb-4 text-lg font-semibold">
-          Supporting News Events
-        </h3>
-        {analysis.newsItems.length > 0 ? (
+        <h3 className="mb-4 text-lg font-semibold">Supporting News Events</h3>
+        {pairNews.newsItems.length > 0 ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {analysis.newsItems.map((item, index) => (
+            {pairNews.newsItems.map((item, index) => (
               <NewsCard key={`${item.title}-${index}`} item={item} />
             ))}
           </div>
