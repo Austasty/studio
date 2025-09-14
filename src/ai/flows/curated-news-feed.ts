@@ -58,7 +58,8 @@ const curatedNewsFeedPrompt = ai.definePrompt({
 
   Focus exclusively on news that is known to cause significant market volatility and is directly relevant to a trader's decision-making process. Filter out noise and minor events.
   For each event, classify its potential impact as high, medium, or low based on its potential to move the market. Provide a title, URL, a concise summary, and the impact classification.
-  Do not include any events from before today.
+  
+  IMPORTANT: Do not include any events from before today. If today is a weekend (Saturday or Sunday), find the most important news events for the upcoming week.
 
   The response should be formatted as a JSON array of news items.
   `,
