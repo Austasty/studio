@@ -36,6 +36,7 @@ export default function PairAnalysisCard({
   useEffect(() => {
     startTransition(async () => {
       setError(null);
+      setSignal(null);
       try {
         const result = await generateTradeSignal({
           pair: pairNews.pair,
@@ -45,10 +46,15 @@ export default function PairAnalysisCard({
         setSignal(result);
       } catch (e) {
         console.error('Failed to generate signal:', e);
-        if (e instanceof Error && e.message.includes('503')) {
-            setError('The AI model is currently overloaded. Please try again in a few moments.');
-        } else {
-            setError('The AI failed to generate a trading signal. This might be a temporary issue.');
+        if (e instanceof Error) {
+            if (e.message.includes('503') || e.message.includes('overloaded')) {
+                 setError('The AI model is currently overloaded. Please try again in a few moments.');
+            } else {
+                setError(e.message);
+            }
+        }
+         else {
+            setError('An unknown error occurred while generating the trading signal.');
         }
       }
     });
@@ -83,7 +89,7 @@ export default function PairAnalysisCard({
           <CardTitle className="flex items-center justify-between">
             <span>Trading Signal</span>
             {isPending && <Loader2 className="w-5 h-5 animate-spin" />}
-            {tradingSignal && (
+            {tradingSignal && !isPending && (
               <Badge className={getSummaryVariant()}>
                 {isBuy && <TrendingUp className="w-4 h-4 mr-2" />}
                 {isSell && <TrendingDown className="w-4 h-4 mr-2" />}
@@ -97,14 +103,14 @@ export default function PairAnalysisCard({
             [...Array(4)].map((_, i) => (
               <Skeleton key={i} className="w-full h-24" />
             ))}
-          {error && (
+          {error && !isPending && (
              <Alert variant="destructive" className="col-span-full">
                 <AlertTriangle className="w-4 h-4" />
                 <AlertTitle>Signal Generation Failed</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          {tradingSignal && (
+          {tradingSignal && !isPending && !error && (
             <>
               <Card className="p-4 bg-secondary">
                 <div className="flex items-center gap-2 mb-1 text-sm text-muted-foreground">
