@@ -84,10 +84,17 @@ const tradeSignalFlow = ai.defineFlow(
     outputSchema: TradeSignalOutputSchema,
   },
   async input => {
-    const {output} = await tradeSignalPrompt(input);
-    if (!output) {
-      throw new Error('Failed to generate trade signal.');
+    try {
+      const {output} = await tradeSignalPrompt(input);
+      if (!output) {
+        throw new Error('The AI model returned an empty response.');
+      }
+      return output;
+    } catch (e) {
+        console.error(`[tradeSignalFlow] Failed to generate signal for ${input.pair}:`, e);
+        // Re-throw a more generic error to be handled by the frontend.
+        // The specific error (like schema validation) is logged on the server.
+        throw new Error('The AI failed to generate a valid trading signal. This could be due to conflicting news, an un-tradable strategy, or a temporary model issue.');
     }
-    return output;
   }
 );
