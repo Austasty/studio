@@ -19,7 +19,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
-import { Button } from './ui/button';
+import { useDebounce } from '@/hooks/use-debounce';
 
 export default function NewsFeedView() {
   const [selectedPairs, setSelectedPairs] = useState<string[]>([
@@ -27,11 +27,10 @@ export default function NewsFeedView() {
     'USD/JPY',
   ]);
   const [strategyInput, setStrategyInput] = useState('');
-  const [appliedStrategy, setAppliedStrategy] = useState('');
+  const debouncedStrategy = useDebounce(strategyInput, 1000);
   const [pairsNews, setPairsNews] = useState<PairNews[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isNewsPending, startNewsTransition] = useTransition();
-  const [isStrategyApplying, startStrategyTransition] = useTransition();
 
   const { toast } = useToast();
 
@@ -60,12 +59,6 @@ export default function NewsFeedView() {
     });
   };
 
-  const handleApplyStrategy = () => {
-    startStrategyTransition(() => {
-        setAppliedStrategy(strategyInput);
-    });
-  };
-
   useEffect(() => {
     handleFetchNews(selectedPairs);
   }, [selectedPairs]);
@@ -87,19 +80,16 @@ export default function NewsFeedView() {
         <CardContent className="space-y-4">
           <div>
             <Label htmlFor="strategy-input">
-              Describe your trading rules or EA logic
+              Describe your trading rules or EA logic (updates automatically)
             </Label>
             <Textarea
               id="strategy-input"
-              placeholder="e.g., 'Only trade during the London session. Prefer trades with a risk/reward ratio of at least 1:2. Avoid trading during major news releases.'"
+              placeholder="e.g., 'Only trade during the London session. Prefer trades with a risk/reward ratio of at least 1:2. Use a 15-minute timeframe (M15) and only enter trades when RSI is below 30 for a buy or above 70 for a sell.'"
               value={strategyInput}
               onChange={e => setStrategyInput(e.target.value)}
               className="mt-2"
             />
           </div>
-          <Button onClick={handleApplyStrategy} disabled={isStrategyApplying}>
-            {isStrategyApplying ? 'Applying...' : 'Apply Strategy & Refresh'}
-            </Button>
         </CardContent>
       </Card>
 
@@ -156,7 +146,7 @@ export default function NewsFeedView() {
                 <AccordionContent className="p-4 pt-0">
                   <PairAnalysisCard
                     pairNews={pairNews}
-                    strategy={appliedStrategy}
+                    strategy={debouncedStrategy}
                   />
                 </AccordionContent>
               </AccordionItem>
