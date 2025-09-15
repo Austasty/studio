@@ -37,30 +37,20 @@ const tradeSignalPrompt = ai.definePrompt({
   input: {schema: TradeSignalInputSchema},
   output: {schema: TradeSignalOutputSchema},
   tools: [getCurrentPrice, getChartData],
-  prompt: `You are an expert Forex trading analyst and financial advisor. Your task is to provide a clear, actionable trading signal for the currency pair {{{pair}}} based on the user strategy.
+  prompt: `You are an expert Forex trading analyst. Your goal is to generate a concrete, actionable trading signal for the currency pair {{{pair}}}.
 
-Your analysis MUST follow this sequence:
+Use the tools available to you to gather the necessary information.
+- Use the 'getCurrentPrice' tool to get the live market price.
+- If the user has provided a strategy, use it to guide your analysis. If the strategy mentions a timeframe or technical indicator, use the 'getChartData' tool to fetch the relevant historical data.
 
-1.  **Get Live Price**: First, get the current market price for the pair using the getCurrentPrice tool. This is your baseline for entry.
+Your final output must be a valid JSON object containing a complete trading plan. This includes:
+1. A clear summary of your recommendation (e.g., "Strong Buy", "Weak Sell", or "No Signal - Rules not met").
+2. A specific Take Profit (TP) price.
+3. A specific Stop Loss (SL) price.
+4. A key Support Zone (as a price range, e.g., "1.0750 - 1.0780").
+5. A key Resistance Zone (as a price range, e.g., "1.0900 - 1.0920").
 
-2.  **Analyze User Strategy**: Review the user's provided trading strategy (EA logic):
-    "{{{strategy}}}"
-    - Identify if the strategy mentions any technical indicators (like RSI, MACD, Moving Averages), chart patterns, or specific timeframes (e.g., H1, H4, D1).
-    - If a timeframe or technical analysis is mentioned, use the getChartData tool to fetch the relevant historical OHLC data for the pair and timeframe.
-
-3.  **Synthesize Information**: Analyze the live price and the historical chart data (if you fetched it).
-
-4.  **Generate Signal**: Based on your complete analysis (Price + Chart Data + Strategy), generate a trading signal.
-    - **CRITICAL**: You MUST strictly adhere to the user's strategy. If your analysis of the chart contradicts the user's rules, you MUST state that no signal can be generated that conforms to the provided rules. For example, if the user's rule is "only buy on RSI oversold" and the chart data doesn't show that, you cannot issue a buy signal.
-
-Your final output must be a concrete trading plan including:
-1.  A clear summary of your recommendation (e.g., "Strong Buy", "Weak Sell", or "No Signal - Rules not met").
-2.  A specific Take Profit (TP) price.
-3.  A specific Stop Loss (SL) price.
-4.  A key Support Zone (as a price range).
-5.  A key Resistance Zone (as a price range).
-
-Do not be vague. Your analysis should be based on the technical context from the chart data and filtered by the user's strategy.
+CRITICAL: If the user's strategy rules are not met by the current market conditions, or if you cannot determine a clear signal, you MUST return "No Signal - Rules not met" as the summary and provide 0 for numerical values and "N/A" for string values. Do not invent a signal.
 `,
 });
 
