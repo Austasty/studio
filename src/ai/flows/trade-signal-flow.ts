@@ -37,21 +37,24 @@ const tradeSignalPrompt = ai.definePrompt({
   input: {schema: TradeSignalInputSchema},
   output: {schema: TradeSignalOutputSchema},
   tools: [getCurrentPrice, getChartData],
-  prompt: `You are an expert Forex trading analyst. Your goal is to generate a concrete, actionable trading signal for the currency pair {{{pair}}}.
+  prompt: `You are an expert Forex trading analyst. Your primary goal is to generate a concrete, actionable trading signal as a valid JSON object for the currency pair {{{pair}}}.
 
-Your primary goal is to create a valid JSON output for the trading signal.
+{{#if strategy}}
+**User Strategy:** You MUST adhere to the following user-defined strategy:
+"{{{strategy}}}"
 
-1.  **Analyze the User's Strategy**: If the user has provided a strategy, use it to guide your analysis. The strategy is the most important instruction.
-2.  **Gather Data**:
-    *   Use the 'getCurrentPrice' tool to get the live market price. This is mandatory.
-    *   If the user's strategy mentions a timeframe, technical indicators (like RSI, MA), or chart patterns, use the 'getChartData' tool to get a summary of the technical analysis for that timeframe.
-3.  **Synthesize and Decide**: Based on the live price, the technical analysis summary, and the user's strategy, create a complete trading plan.
-4.  **Format Output**: Your final output **MUST** be a valid JSON object matching the required schema.
+If the user's strategy mentions a timeframe, technical indicators (like RSI, MA), or chart patterns, you MUST use the 'getChartData' tool to get a summary of the technical analysis.
+{{/if}}
 
-**CRITICAL RULES**:
-*   If the user's strategy rules are not met by the current market conditions, or if you cannot determine a clear signal, you **MUST** return "No Signal - Rules not met" as the summary.
+**Mandatory Process**:
+1.  **ALWAYS** use the 'getCurrentPrice' tool to get the live market price.
+2.  Based on the live price, technical analysis (if requested by strategy), and the user's strategy (if provided), synthesize a complete trading plan.
+3.  Format your final output as a valid JSON object that strictly follows the required schema.
+
+**Critical Rules**:
+*   If you cannot determine a clear signal based on the available data and strategy, you **MUST** return "No Signal" as the summary.
 *   For a "No Signal" result, all numerical values (\`takeProfit\`, \`stopLoss\`) **MUST** be 0, and all string values (\`supportZone\`, \`resistanceZone\`) **MUST** be "N/A".
-*   Do not invent a signal. Adherence to the strategy and these rules is paramount.
+*   Do not invent a signal if the rules are not met.
 `,
 });
 
