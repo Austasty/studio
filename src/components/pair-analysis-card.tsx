@@ -154,7 +154,7 @@ export default function PairAnalysisCard({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No specific news items drove this signal.
+            No supporting news found for this analysis period.
           </p>
         )}
       </div>
