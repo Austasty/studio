@@ -26,24 +26,26 @@ export default function NewsFeedView() {
     'EUR/USD',
     'USD/JPY',
   ]);
-  const [strategy, setStrategy] = useState('');
+  const [strategyInput, setStrategyInput] = useState('');
+  const [appliedStrategy, setAppliedStrategy] = useState('');
   const [pairsNews, setPairsNews] = useState<PairNews[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isNewsPending, startNewsTransition] = useTransition();
-  const [refreshKey, setRefreshKey] = useState(0); // Used to force re-fetch of signals
+  const [isStrategyApplying, startStrategyTransition] = useTransition();
+
   const { toast } = useToast();
 
-  const handleFetchNews = () => {
+  const handleFetchNews = (pairs: string[]) => {
     startNewsTransition(async () => {
       setError(null);
-      if (selectedPairs.length === 0) {
+      if (pairs.length === 0) {
         setPairsNews([]);
         return;
       }
 
       try {
         const result = await getCuratedNewsFeed({
-          currencyPairs: selectedPairs.join(','),
+          currencyPairs: pairs.join(','),
         });
         setPairsNews(result.pairsNews);
       } catch (e) {
@@ -59,13 +61,13 @@ export default function NewsFeedView() {
   };
 
   const handleApplyStrategy = () => {
-    // Force re-fetch of signals by updating the key
-    setRefreshKey(prev => prev + 1);
+    startStrategyTransition(() => {
+        setAppliedStrategy(strategyInput);
+    });
   };
 
   useEffect(() => {
-    handleFetchNews();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    handleFetchNews(selectedPairs);
   }, [selectedPairs]);
 
   return (
@@ -90,12 +92,14 @@ export default function NewsFeedView() {
             <Textarea
               id="strategy-input"
               placeholder="e.g., 'Only trade during the London session. Prefer trades with a risk/reward ratio of at least 1:2. Avoid trading during major news releases.'"
-              value={strategy}
-              onChange={e => setStrategy(e.target.value)}
+              value={strategyInput}
+              onChange={e => setStrategyInput(e.target.value)}
               className="mt-2"
             />
           </div>
-          <Button onClick={handleApplyStrategy}>Apply Strategy & Refresh</Button>
+          <Button onClick={handleApplyStrategy} disabled={isStrategyApplying}>
+            {isStrategyApplying ? 'Applying...' : 'Apply Strategy & Refresh'}
+            </Button>
         </CardContent>
       </Card>
 
@@ -151,9 +155,8 @@ export default function NewsFeedView() {
                 </AccordionTrigger>
                 <AccordionContent className="p-4 pt-0">
                   <PairAnalysisCard
-                    key={`${pairNews.pair}-${refreshKey}`}
                     pairNews={pairNews}
-                    strategy={strategy}
+                    strategy={appliedStrategy}
                   />
                 </AccordionContent>
               </AccordionItem>
