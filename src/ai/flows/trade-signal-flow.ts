@@ -39,18 +39,19 @@ const tradeSignalPrompt = ai.definePrompt({
   tools: [getCurrentPrice, getChartData],
   prompt: `You are an expert Forex trading analyst. Your goal is to generate a concrete, actionable trading signal for the currency pair {{{pair}}}.
 
-Use the tools available to you to gather the necessary information.
-- Use the 'getCurrentPrice' tool to get the live market price.
-- If the user has provided a strategy, use it to guide your analysis. If the strategy mentions a timeframe or technical indicator, use the 'getChartData' tool to fetch the relevant historical data.
+Your primary goal is to create a valid JSON output for the trading signal.
 
-Your final output must be a valid JSON object containing a complete trading plan. This includes:
-1. A clear summary of your recommendation (e.g., "Strong Buy", "Weak Sell", or "No Signal - Rules not met").
-2. A specific Take Profit (TP) price.
-3. A specific Stop Loss (SL) price.
-4. A key Support Zone (as a price range, e.g., "1.0750 - 1.0780").
-5. A key Resistance Zone (as a price range, e.g., "1.0900 - 1.0920").
+1.  **Analyze the User's Strategy**: If the user has provided a strategy, use it to guide your analysis. The strategy is the most important instruction.
+2.  **Gather Data**:
+    *   Use the 'getCurrentPrice' tool to get the live market price. This is mandatory.
+    *   If the user's strategy mentions a timeframe, technical indicators (like RSI, MA), or chart patterns, use the 'getChartData' tool to get a summary of the technical analysis for that timeframe.
+3.  **Synthesize and Decide**: Based on the live price, the technical analysis summary, and the user's strategy, create a complete trading plan.
+4.  **Format Output**: Your final output **MUST** be a valid JSON object matching the required schema.
 
-CRITICAL: If the user's strategy rules are not met by the current market conditions, or if you cannot determine a clear signal, you MUST return "No Signal - Rules not met" as the summary and provide 0 for numerical values and "N/A" for string values. Do not invent a signal.
+**CRITICAL RULES**:
+*   If the user's strategy rules are not met by the current market conditions, or if you cannot determine a clear signal, you **MUST** return "No Signal - Rules not met" as the summary.
+*   For a "No Signal" result, all numerical values (\`takeProfit\`, \`stopLoss\`) **MUST** be 0, and all string values (\`supportZone\`, \`resistanceZone\`) **MUST** be "N/A".
+*   Do not invent a signal. Adherence to the strategy and these rules is paramount.
 `,
 });
 
@@ -68,10 +69,15 @@ const tradeSignalFlow = ai.defineFlow(
       }
       return output;
     } catch (e) {
-        console.error(`[tradeSignalFlow] Failed to generate signal for ${input.pair}:`, e);
-        // Re-throw a more generic error to be handled by the frontend.
-        // The specific error (like schema validation) is logged on the server.
-        throw new Error('The AI failed to generate a valid trading signal. This could be due to conflicting news, an un-tradable strategy, or a temporary model issue.');
+      console.error(
+        `[tradeSignalFlow] Failed to generate signal for ${input.pair}:`,
+        e
+      );
+      // Re-throw a more generic error to be handled by the frontend.
+      // The specific error (like schema validation) is logged on the server.
+      throw new Error(
+        'The AI failed to generate a valid trading signal. This could be due to conflicting news, an un-tradable strategy, or a temporary model issue.'
+      );
     }
   }
 );
