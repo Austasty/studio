@@ -79,7 +79,7 @@ const tradeSignalFlow = ai.defineFlow(
       // Re-throw a more generic error to be handled by the frontend.
       // The specific error (like schema validation) is logged on the server.
       throw new Error(
-        'The AI failed to generate a valid trading signal. This could be due to conflicting news, an un-tradable strategy, or a temporary model issue.'
+        'The AI failed to generate a valid trading signal. This could be due to an un-tradable strategy or a temporary model issue.'
       );
     }
   }
