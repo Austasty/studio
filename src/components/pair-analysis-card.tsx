@@ -40,7 +40,6 @@ export default function PairAnalysisCard({
       try {
         const result = await generateTradeSignal({
           pair: pairNews.pair,
-          newsItems: pairNews.newsItems,
           strategy: strategy || undefined,
         });
         setSignal(result);
