@@ -45,7 +45,11 @@ export default function PairAnalysisCard({
         setSignal(result);
       } catch (e) {
         console.error('Failed to generate signal:', e);
-        setError('The AI failed to generate a trading signal. This might be a temporary issue.');
+        if (e instanceof Error && e.message.includes('503')) {
+            setError('The AI model is currently overloaded. Please try again in a few moments.');
+        } else {
+            setError('The AI failed to generate a trading signal. This might be a temporary issue.');
+        }
       }
     });
   }, [pairNews, strategy]);
