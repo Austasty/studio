@@ -25,6 +25,7 @@ const consultationFlow = ai.defineFlow(
     const lastUserMessage = messages[messages.length - 1];
 
     const { output } = await ai.generate({
+      model: 'googleai/gemini-2.5-pro',
       system: systemPrompt,
       history: messages.slice(0, -1), // History is all messages except the last one
       prompt: lastUserMessage.content[0].text,
