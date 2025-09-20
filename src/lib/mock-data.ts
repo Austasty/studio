@@ -1,73 +1,102 @@
-export type MatchStatus =
-  | { type: 'notstarted'; startTime: string }
-  | { type: 'inprogress'; minute: number }
-  | { type: 'halftime' }
-  | { type: 'finished' };
+// In a real app, this would come from a live API
+export interface Team {
+  name: string;
+  logoUrl: string;
+}
 
-export type Match = {
+export interface MatchStatus {
+  type: 'live' | 'finished';
+  display: string;
+}
+
+export interface Match {
   id: number;
-  homeTeam: { name: string; logo: string };
-  awayTeam: { name: string; logo: string };
-  score: { home: number; away: number };
+  homeTeam: Team;
+  awayTeam: Team;
+  score: {
+    home: number;
+    away: number;
+  };
   status: MatchStatus;
   league: string;
-};
+}
 
-export const MATCHES: Match[] = [
+// Let's create a more realistic, stateful mock data source
+let matches: Match[] = [
   {
     id: 1,
-    homeTeam: { name: 'Manchester United', logo: 'https://picsum.photos/seed/manutd/40/40' },
-    awayTeam: { name: 'Chelsea', logo: 'https://picsum.photos/seed/chelsea/40/40' },
+    homeTeam: { name: 'Man City', logoUrl: 'https://picsum.photos/seed/mancity/40/40' },
+    awayTeam: { name: 'Arsenal', logoUrl: 'https://picsum.photos/seed/arsenal/40/40' },
     score: { home: 1, away: 0 },
-    status: { type: 'inprogress', minute: 78 },
+    status: { type: 'live', display: "78'" },
     league: 'Premier League',
   },
   {
     id: 2,
-    homeTeam: { name: 'Liverpool', logo: 'https://picsum.photos/seed/liverpool/40/40' },
-    awayTeam: { name: 'Arsenal', logo: 'https://picsum.photos/seed/arsenal/40/40' },
-    score: { home: 1, away: 1 },
-    status: { type: 'halftime' },
+    homeTeam: { name: 'Liverpool', logoUrl: 'https://picsum.photos/seed/liverpool/40/40' },
+    awayTeam: { name: 'Chelsea', logoUrl: 'https://picsum.photos/seed/chelsea/40/40' },
+    score: { home: 0, away: 0 },
+    status: { type: 'live', display: "34'" },
     league: 'Premier League',
   },
     {
     id: 3,
-    homeTeam: { name: 'Real Madrid', logo: 'https://picsum.photos/seed/realmadrid/40/40' },
-    awayTeam: { name: 'Barcelona', logo: 'https://picsum.photos/seed/barcelona/40/40' },
+    homeTeam: { name: 'Real Madrid', logoUrl: 'https://picsum.photos/seed/madrid/40/40' },
+    awayTeam: { name: 'Barcelona', logoUrl: 'https://picsum.photos/seed/barca/40/40' },
     score: { home: 2, away: 2 },
-    status: { type: 'finished' },
+    status: { type: 'finished', display: 'FT' },
     league: 'La Liga',
   },
-    {
+  {
     id: 4,
-    homeTeam: { name: 'Bayern Munich', logo: 'https://picsum.photos/seed/bayern/40/40' },
-    awayTeam: { name: 'Borussia Dortmund', logo: 'https://picsum.photos/seed/dortmund/40/40' },
-    score: { home: 4, away: 2 },
-    status: { type: 'finished' },
+    homeTeam: { name: 'Bayern', logoUrl: 'https://picsum.photos/seed/bayern/40/40' },
+    awayTeam: { name: 'Dortmund', logoUrl: 'https://picsum.photos/seed/dortmund/40/40' },
+    score: { home: 3, away: 1 },
+    status: { type: 'finished', display: 'FT' },
     league: 'Bundesliga',
   },
-   {
+    {
     id: 5,
-    homeTeam: { name: 'Juventus', logo: 'https://picsum.photos/seed/juventus/40/40' },
-    awayTeam: { name: 'Inter Milan', logo: 'https://picsum.photos/seed/inter/40/40' },
+    homeTeam: { name: 'Juventus', logoUrl: 'https://picsum.photos/seed/juve/40/40' },
+    awayTeam: { name: 'Inter Milan', logoUrl: 'https://picsum.photos/seed/inter/40/40' },
     score: { home: 0, away: 0 },
-    status: { type: 'notstarted', startTime: '20:45' },
+    status: { type: 'live', display: "HT" },
     league: 'Serie A',
   },
-   {
-    id: 6,
-    homeTeam: { name: 'PSG', logo: 'https://picsum.photos/seed/psg/40/40' },
-    awayTeam: { name: 'AS Monaco', logo: 'https://picsum.photos/seed/monaco/40/40' },
-    score: { home: 0, away: 0 },
-    status: { type: 'notstarted', startTime: '21:00' },
-    league: 'Ligue 1',
-  },
-   {
-    id: 7,
-    homeTeam: { name: 'Manchester City', logo: 'https://picsum.photos/seed/mancity/40/40' },
-    awayTeam: { name: 'Tottenham Hotspur', logo: 'https://picsum.photos/seed/tottenham/40/40' },
-    score: { home: 3, away: 1 },
-    status: { type: 'inprogress', minute: 85 },
-    league: 'Premier League',
-  },
 ];
+
+const updateScores = () => {
+  matches = matches.map(match => {
+    if (match.status.type === 'live') {
+      // Randomly decide if a goal is scored
+      if (Math.random() < 0.05) { // 5% chance to score
+        if (Math.random() < 0.5) {
+          match.score.home += 1;
+        } else {
+          match.score.away += 1;
+        }
+      }
+      
+      // Update match time
+      let time = parseInt(match.status.display);
+      if (isNaN(time)) { // If it's HT
+          time = 45;
+      }
+      if (time < 90) {
+          time += 1;
+          match.status.display = `${time}'`;
+      } else {
+          match.status = { type: 'finished', display: 'FT' };
+      }
+    }
+    return match;
+  });
+};
+
+
+export const getMatches = (): Match[] => {
+  // Before returning, let's simulate some updates
+  updateScores();
+  // Return a deep copy to avoid mutation issues in React
+  return JSON.parse(JSON.stringify(matches));
+};

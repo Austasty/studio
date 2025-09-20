@@ -1,66 +1,49 @@
 'use client';
 
-import Image from 'next/image';
 import type { Match } from '@/lib/mock-data';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
+import Image from 'next/image';
 
-type MatchCardProps = {
+interface MatchCardProps {
   match: Match;
-};
+}
 
-const MatchStatus = ({ status }: { status: Match['status'] }) => {
-  if (status.type === 'inprogress') {
-    return <span className="text-sm font-bold text-primary">{status.minute}'</span>;
-  }
-  if (status.type === 'halftime') {
-    return <span className="text-sm font-bold text-primary">HT</span>;
-  }
-  if (status.type === 'finished') {
-    return <span className="text-sm font-medium text-muted-foreground">FT</span>;
-  }
-  if (status.type === 'notstarted') {
-    return <span className="text-sm font-medium text-muted-foreground">{status.startTime}</span>;
-  }
-  return null;
-};
+const TeamDisplay = ({ name, logoUrl }: { name: string; logoUrl: string }) => (
+  <div className="flex items-center gap-3">
+    <Avatar className="h-6 w-6">
+      <Image src={logoUrl} alt={`${name} logo`} width={24} height={24} />
+      <AvatarFallback>{name.substring(0, 2)}</AvatarFallback>
+    </Avatar>
+    <span className="font-medium">{name}</span>
+  </div>
+);
 
 export default function MatchCard({ match }: MatchCardProps) {
+  const isLive = match.status.type === 'live';
+
   return (
-    <Card className="transition-all hover:shadow-lg hover:shadow-primary/10">
-      <CardHeader className="p-4">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+    <Card className="w-full transition-shadow hover:shadow-md">
+      <CardContent className="p-4">
+        <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
           <span>{match.league}</span>
-          <MatchStatus status={match.status} />
+          <Badge
+            variant={isLive ? 'destructive' : 'secondary'}
+            className={isLive ? 'animate-pulse' : ''}
+          >
+            {match.status.display}
+          </Badge>
         </div>
-      </CardHeader>
-      <CardContent className="p-4 pt-0 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 w-full">
-            <Image
-              src={match.homeTeam.logo}
-              alt={match.homeTeam.name}
-              width={24}
-              height={24}
-              className="w-6 h-6"
-            />
-            <span className="font-medium flex-grow">{match.homeTeam.name}</span>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <TeamDisplay name={match.homeTeam.name} logoUrl={match.homeTeam.logoUrl} />
+            <span className="font-bold">{match.score.home}</span>
           </div>
-          <span className="font-bold text-lg">{match.status.type !== 'notstarted' ? match.score.home : '-'}</span>
-        </div>
-        <div className="flex items-center justify-between">
-           <div className="flex items-center gap-3 w-full">
-             <Image
-              src={match.awayTeam.logo}
-              alt={match.awayTeam.name}
-              width={24}
-              height={24}
-              className="w-6 h-6"
-            />
-            <span className="font-medium flex-grow">{match.awayTeam.name}</span>
+          <div className="flex items-center justify-between">
+            <TeamDisplay name={match.awayTeam.name} logoUrl={match.awayTeam.logoUrl} />
+            <span className="font-bold">{match.score.away}</span>
           </div>
-          <span className="font-bold text-lg">{match.status.type !== 'notstarted' ? match.score.away : '-'}</span>
         </div>
       </CardContent>
     </Card>
