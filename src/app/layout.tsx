@@ -7,8 +7,8 @@ import { Inter } from 'next/font/google';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Comedy Skit Generator',
-  description: 'AI-powered comedy skit writer.',
+  title: 'AI Video Transformer',
+  description: 'Generate comedy skits or summaries from your videos.',
 };
 
 export default function RootLayout({
