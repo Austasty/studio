@@ -1,54 +1,73 @@
-export const HISTORICAL_EVENTS = [
-  {
-    pair: 'EUR/USD',
-    event: 'ECB Press Conference',
-    date: '2023-10-26',
-    impact: 'high',
-    outcome: 'Dovish tone led to a 1.2% drop in EUR/USD within 24 hours.',
-  },
-  {
-    pair: 'USD/JPY',
-    event: 'US Non-Farm Payroll',
-    date: '2023-10-06',
-    impact: 'high',
-    outcome: 'Stronger than expected job numbers pushed USD/JPY up by 0.8%.',
-  },
-  {
-    pair: 'GBP/USD',
-    event: 'BOE Interest Rate Decision',
-    date: '2023-09-21',
-    impact: 'high',
-    outcome: 'Rate hold surprised markets, causing a 1.5% slide for GBP.',
-  },
-  {
-    pair: 'AUD/USD',
-    event: 'RBA Rate Statement',
-    date: '2023-11-07',
-    impact: 'medium',
-    outcome: 'Hawkish hold led to a brief 0.5% rally in AUD/USD.',
-  },
-  {
-    pair: 'EUR/USD',
-    event: 'German IFO Business Climate',
-    date: '2023-10-25',
-    impact: 'low',
-    outcome: 'Slightly below forecast, minimal impact observed.',
-  },
-  {
-    pair: 'USD/CAD',
-    event: 'Canada CPI',
-    date: '2023-10-17',
-    impact: 'medium',
-    outcome: 'Higher inflation data strengthened CAD, dropping USD/CAD by 0.6%.',
-  },
-];
+export type MatchStatus =
+  | { type: 'notstarted'; startTime: string }
+  | { type: 'inprogress'; minute: number }
+  | { type: 'halftime' }
+  | { type: 'finished' };
 
-export const IMPACT_CHART_DATA = [
-  { time: 'T-60', value: 1.085 },
-  { time: 'T-30', value: 1.0852 },
-  { time: 'T-5', value: 1.0845 },
-  { time: 'Event', value: 1.0855 },
-  { time: 'T+5', value: 1.0895 },
-  { time: 'T+30', value: 1.091 },
-  { time: 'T+60', value: 1.0905 },
+export type Match = {
+  id: number;
+  homeTeam: { name: string; logo: string };
+  awayTeam: { name: string; logo: string };
+  score: { home: number; away: number };
+  status: MatchStatus;
+  league: string;
+};
+
+export const MATCHES: Match[] = [
+  {
+    id: 1,
+    homeTeam: { name: 'Manchester United', logo: 'https://picsum.photos/seed/manutd/40/40' },
+    awayTeam: { name: 'Chelsea', logo: 'https://picsum.photos/seed/chelsea/40/40' },
+    score: { home: 1, away: 0 },
+    status: { type: 'inprogress', minute: 78 },
+    league: 'Premier League',
+  },
+  {
+    id: 2,
+    homeTeam: { name: 'Liverpool', logo: 'https://picsum.photos/seed/liverpool/40/40' },
+    awayTeam: { name: 'Arsenal', logo: 'https://picsum.photos/seed/arsenal/40/40' },
+    score: { home: 1, away: 1 },
+    status: { type: 'halftime' },
+    league: 'Premier League',
+  },
+    {
+    id: 3,
+    homeTeam: { name: 'Real Madrid', logo: 'https://picsum.photos/seed/realmadrid/40/40' },
+    awayTeam: { name: 'Barcelona', logo: 'https://picsum.photos/seed/barcelona/40/40' },
+    score: { home: 2, away: 2 },
+    status: { type: 'finished' },
+    league: 'La Liga',
+  },
+    {
+    id: 4,
+    homeTeam: { name: 'Bayern Munich', logo: 'https://picsum.photos/seed/bayern/40/40' },
+    awayTeam: { name: 'Borussia Dortmund', logo: 'https://picsum.photos/seed/dortmund/40/40' },
+    score: { home: 4, away: 2 },
+    status: { type: 'finished' },
+    league: 'Bundesliga',
+  },
+   {
+    id: 5,
+    homeTeam: { name: 'Juventus', logo: 'https://picsum.photos/seed/juventus/40/40' },
+    awayTeam: { name: 'Inter Milan', logo: 'https://picsum.photos/seed/inter/40/40' },
+    score: { home: 0, away: 0 },
+    status: { type: 'notstarted', startTime: '20:45' },
+    league: 'Serie A',
+  },
+   {
+    id: 6,
+    homeTeam: { name: 'PSG', logo: 'https://picsum.photos/seed/psg/40/40' },
+    awayTeam: { name: 'AS Monaco', logo: 'https://picsum.photos/seed/monaco/40/40' },
+    score: { home: 0, away: 0 },
+    status: { type: 'notstarted', startTime: '21:00' },
+    league: 'Ligue 1',
+  },
+   {
+    id: 7,
+    homeTeam: { name: 'Manchester City', logo: 'https://picsum.photos/seed/mancity/40/40' },
+    awayTeam: { name: 'Tottenham Hotspur', logo: 'https://picsum.photos/seed/tottenham/40/40' },
+    score: { home: 3, away: 1 },
+    status: { type: 'inprogress', minute: 85 },
+    league: 'Premier League',
+  },
 ];

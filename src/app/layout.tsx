@@ -4,9 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'PairWise Forex News',
-  description:
-    'A specialized Forex calendar news app for high-impact economic events.',
+  title: 'Live Football Scores',
+  description: 'A live scoreboard for football matches around the world.',
 };
 
 export default function RootLayout({
