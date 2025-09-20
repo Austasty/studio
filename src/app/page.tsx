@@ -8,13 +8,14 @@ import { Icons } from '@/components/icons';
 import { generateSkit } from '@/ai/flows/skit-generator-flow';
 import { generateSkitFromVideo } from '@/ai/flows/video-to-skit-flow';
 import { generateSummaryFromVideo } from '@/ai/flows/video-summarizer-flow';
+import { generateCreativeScriptFromVideo } from '@/ai/flows/video-to-creative-script-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Upload, X } from 'lucide-react';
 import SkitDisplay from '@/components/skit-display';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-type GenerationMode = 'skit' | 'summary';
+type GenerationMode = 'skit' | 'summary' | 'creative';
 
 export default function Home() {
   const [videoDescription, setVideoDescription] = useState('');
@@ -72,20 +73,20 @@ export default function Home() {
         const videoDataUri = await fileToDataURI(videoFile);
         if (generationMode === 'skit') {
           response = await generateSkitFromVideo({ videoDataUri });
-        } else {
+        } else if (generationMode === 'summary') {
           response = await generateSummaryFromVideo({ videoDataUri });
+        } else {
+          response = await generateCreativeScriptFromVideo({ videoDataUri });
         }
       } else {
         if (generationMode === 'skit') {
             response = await generateSkit(videoDescription);
         } else {
-            // For summary, we can just use the description itself if no video,
-            // or we could create another text-only summary flow.
-            // For now, we will require a video for summary.
+            // For summary or creative script, we require a video upload.
              toast({
                 variant: 'destructive',
                 title: 'Video Required',
-                description: 'Please upload a video to generate a summary.',
+                description: 'Please upload a video to generate a summary or a creative script.',
             });
             setLoading(false);
             return;
@@ -107,11 +108,13 @@ export default function Home() {
   const modeTitles: Record<GenerationMode, string> = {
     skit: 'Your New Comedy Skit!',
     summary: 'Video Summary',
+    creative: 'Your New Creative Script!',
   };
 
   const buttonText: Record<GenerationMode, string> = {
     skit: 'Generate Funny Skit',
     summary: 'Generate Video Summary',
+    creative: 'Generate Creative Script',
   }
 
   return (
@@ -120,7 +123,7 @@ export default function Home() {
         <Icons.logo className="h-12 w-12 text-primary" />
         <h1 className="text-4xl font-bold tracking-tight">AI Video Transformer</h1>
         <p className="text-muted-foreground">
-          Upload a video or describe one, and I&apos;ll rewrite it as a comedy skit or create a summary!
+          Upload a video or describe one, and I&apos;ll rewrite it into something new!
         </p>
       </header>
 
@@ -177,7 +180,7 @@ export default function Home() {
                   className="text-base"
                 />
                 <CardDescription className="mt-2 text-xs">
-                  If you use this option, make sure you clear any uploaded video first. Video summary requires a video upload.
+                  If you use this option, make sure you clear any uploaded video first. Video summary and creative scripts require a video upload.
                 </CardDescription>
               </TabsContent>
             </Tabs>
@@ -192,6 +195,7 @@ export default function Home() {
                   <SelectContent>
                     <SelectItem value="skit">Generate Funny Skit</SelectItem>
                     <SelectItem value="summary">Generate Video Summary</SelectItem>
+                    <SelectItem value="creative">Generate Creative Script</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
