@@ -12,7 +12,6 @@ import {
   type Message,
 } from '@/lib/types';
 
-
 // Define the main consultation flow
 const consultationFlow = ai.defineFlow(
   {
@@ -21,13 +20,20 @@ const consultationFlow = ai.defineFlow(
     outputSchema: MessageSchema,
   },
   async ({ systemPrompt, messages }) => {
-    // Get the last message from the user. The prompt to `generate` should be the user's latest query.
     const lastUserMessage = messages[messages.length - 1];
+
+    // The system prompt must be passed as the first message in the history with a 'system' role.
+    const systemMessage: Message = {
+      role: 'system',
+      content: [{ text: systemPrompt }],
+    };
+    
+    // The history should contain the system message and all previous user/model messages.
+    const history = [systemMessage, ...messages.slice(0, -1)];
 
     const { output } = await ai.generate({
       model: 'googleai/gemini-2.5-pro',
-      system: systemPrompt,
-      history: messages.slice(0, -1), // History is all messages except the last one
+      history: history,
       prompt: lastUserMessage.content[0].text,
     });
 
@@ -35,8 +41,8 @@ const consultationFlow = ai.defineFlow(
       throw new Error('AI model returned no output.');
     }
 
-    // The framework expects a 'Message' type, so we construct it.
-    // The `output` from `ai.generate` already has the right structure.
+    // The framework expects a 'Message' type, and the `output` from `ai.generate`
+    // already has the correct structure with role and content.
     return output;
   }
 );
