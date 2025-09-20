@@ -1,74 +1,76 @@
 'use client';
 
-import {useState, useEffect} from 'react';
-import {getMatches, Match} from '@/lib/mock-data';
-import MatchCard from '@/components/match-card';
-import {Icons} from '@/components/icons';
+import { useState } from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Icons } from '@/components/icons';
+import ChatView from '@/components/chat-view';
+
+type ConsultantType = 'relationship' | 'business';
+
+const consultantDetails = {
+  relationship: {
+    title: 'Relationship Counselor',
+    description: 'Get advice on topics like breakups, divorce, and communication.',
+    systemPrompt:
+      'You are a compassionate and empathetic relationship counselor. Your goal is to provide supportive, non-judgmental advice. Listen carefully to the user\'s situation and guide them through their feelings. Offer actionable steps they can take to navigate their challenges. Your tone should be warm, understanding, and encouraging.',
+  },
+  business: {
+    title: 'Business Strategist',
+    description: 'Get advice on business strategy, marketing, and growth.',
+    systemPrompt:
+      'You are a sharp and experienced business strategist. Your goal is to provide clear, actionable, and insightful advice. Analyze the user\'s business situation and provide concrete strategies. Your tone should be professional, confident, and data-driven. Break down complex topics into easy-to-understand steps.',
+  },
+};
 
 export default function Home() {
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [consultant, setConsultant] = useState<ConsultantType | null>(null);
 
-  useEffect(() => {
-    // Initial data fetch
-    const fetchMatches = () => {
-      const newMatches = getMatches();
-      setMatches(newMatches);
-      setLoading(false);
-    };
-
-    fetchMatches();
-
-    // Set up an interval to fetch updated scores every 3 seconds
-    const interval = setInterval(fetchMatches, 3000);
-
-    // Clean up the interval when the component unmounts
-    return () => clearInterval(interval);
-  }, []);
-
-  const liveMatches = matches.filter((m) => m.status.type === 'live');
-  const finishedMatches = matches.filter((m) => m.status.type === 'finished');
+  const handleConsultantChange = (value: string) => {
+    setConsultant(value as ConsultantType);
+  };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-10 border-b bg-card">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <Icons.logo className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold tracking-tight">LiveScore</h1>
-          </div>
-        </div>
+    <div className="container mx-auto max-w-3xl p-4 md:p-6">
+      <header className="mb-8 flex items-center justify-center gap-2">
+        <Icons.logo className="h-8 w-8 text-primary" />
+        <h1 className="text-3xl font-bold tracking-tight">AI Consultant</h1>
       </header>
 
-      <main className="container mx-auto p-4 md:p-6">
-        {loading ? (
-          <div className="text-center text-muted-foreground">
-            Loading matches...
-          </div>
+      <main>
+        {!consultant ? (
+          <Card className="w-full">
+            <CardHeader>
+              <CardTitle>Choose a Consultation Topic</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-4 text-muted-foreground">
+                Select a topic to begin your confidential chat with one of our AI specialists.
+              </p>
+              <Select onValueChange={handleConsultantChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a topic..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="relationship">Relationship Counseling</SelectItem>
+                  <SelectItem value="business">Business Strategy</SelectItem>
+                </SelectContent>
+              </Select>
+            </CardContent>
+          </Card>
         ) : (
-          <div className="space-y-8">
-            <div>
-              <h2 className="mb-4 text-2xl font-semibold text-primary">Live</h2>
-              {liveMatches.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {liveMatches.map((match) => (
-                    <MatchCard key={match.id} match={match} />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-muted-foreground">No live matches right now.</p>
-              )}
-            </div>
-
-            <div>
-              <h2 className="mb-4 text-xl font-semibold">Finished</h2>
-              <div className="space-y-3">
-                {finishedMatches.map((match) => (
-                  <MatchCard key={match.id} match={match} />
-                ))}
-              </div>
-            </div>
-          </div>
+          <ChatView
+            title={consultantDetails[consultant].title}
+            description={consultantDetails[consultant].description}
+            systemPrompt={consultantDetails[consultant].systemPrompt}
+            onBack={() => setConsultant(null)}
+          />
         )}
       </main>
     </div>
