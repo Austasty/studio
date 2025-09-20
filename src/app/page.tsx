@@ -1,76 +1,86 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icons } from '@/components/icons';
-import ChatView from '@/components/chat-view';
-
-type ConsultantType = 'relationship' | 'business';
-
-const consultantDetails = {
-  relationship: {
-    title: 'Relationship Counselor',
-    description: 'Get advice on topics like breakups, divorce, and communication.',
-    systemPrompt:
-      'You are a compassionate and empathetic relationship counselor. Your goal is to provide supportive, non-judgmental advice. Listen carefully to the user\'s situation and guide them through their feelings. Offer actionable steps they can take to navigate their challenges. Your tone should be warm, understanding, and encouraging.',
-  },
-  business: {
-    title: 'Business Strategist',
-    description: 'Get advice on business strategy, marketing, and growth.',
-    systemPrompt:
-      'You are a sharp and experienced business strategist. Your goal is to provide clear, actionable, and insightful advice. Analyze the user\'s business situation and provide concrete strategies. Your tone should be professional, confident, and data-driven. Break down complex topics into easy-to-understand steps.',
-  },
-};
+import { generateSkit } from '@/ai/flows/skit-generator-flow';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+import SkitDisplay from '@/components/skit-display';
 
 export default function Home() {
-  const [consultant, setConsultant] = useState<ConsultantType | null>(null);
+  const [videoDescription, setVideoDescription] = useState('');
+  const [generatedSkit, setGeneratedSkit] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
 
-  const handleConsultantChange = (value: string) => {
-    setConsultant(value as ConsultantType);
+  const handleGenerateSkit = async () => {
+    if (!videoDescription.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Please enter a description of the video.',
+      });
+      return;
+    }
+    setLoading(true);
+    setGeneratedSkit('');
+    try {
+      const response = await generateSkit(videoDescription);
+      setGeneratedSkit(response);
+    } catch (error) {
+      console.error('Error generating skit:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to generate skit. Please try again.',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="container mx-auto max-w-3xl p-4 md:p-6">
-      <header className="mb-8 flex items-center justify-center gap-2">
-        <Icons.logo className="h-8 w-8 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">AI Consultant</h1>
+      <header className="mb-8 flex flex-col items-center justify-center gap-2 text-center">
+        <Icons.logo className="h-12 w-12 text-primary" />
+        <h1 className="text-4xl font-bold tracking-tight">Comedy Skit Generator</h1>
+        <p className="text-muted-foreground">
+          Describe a video, and I&apos;ll rewrite it as a funnier, more original comedy skit!
+        </p>
       </header>
 
-      <main>
-        {!consultant ? (
-          <Card className="w-full">
+      <main className="space-y-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>1. Describe the Video</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              placeholder="e.g., 'A cat slowly pushes a glass off a table while making eye contact with its owner.'"
+              value={videoDescription}
+              onChange={(e) => setVideoDescription(e.target.value)}
+              rows={4}
+              className="text-base"
+            />
+            <Button onClick={handleGenerateSkit} disabled={loading} className="mt-4">
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Generate Funny Skit
+            </Button>
+          </CardContent>
+        </Card>
+
+        {generatedSkit && (
+          <Card>
             <CardHeader>
-              <CardTitle>Choose a Consultation Topic</CardTitle>
+              <CardTitle>2. Your New Comedy Skit!</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="mb-4 text-muted-foreground">
-                Select a topic to begin your confidential chat with one of our AI specialists.
-              </p>
-              <Select onValueChange={handleConsultantChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a topic..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="relationship">Relationship Counseling</SelectItem>
-                  <SelectItem value="business">Business Strategy</SelectItem>
-                </SelectContent>
-              </Select>
+              <SkitDisplay skit={generatedSkit} />
             </CardContent>
           </Card>
-        ) : (
-          <ChatView
-            title={consultantDetails[consultant].title}
-            description={consultantDetails[consultant].description}
-            systemPrompt={consultantDetails[consultant].systemPrompt}
-            onBack={() => setConsultant(null)}
-          />
         )}
       </main>
     </div>
