@@ -22,7 +22,7 @@ const videoToDescriptionFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async ({ videoDataUri }) => {
-    const { output } = await ai.generate({
+    const response = await ai.generate({
       prompt: [
         { text: `
           Analyze the provided video and generate a concise but detailed description of its core elements: the setting, characters, key actions, overall mood, and narrative.
@@ -31,6 +31,8 @@ const videoToDescriptionFlow = ai.defineFlow(
         { media: { url: videoDataUri } }
       ]
     });
+
+    const output = response.text;
 
     if (!output) {
       throw new Error('Failed to generate video description.');
