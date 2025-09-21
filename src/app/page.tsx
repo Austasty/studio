@@ -12,7 +12,7 @@ import { generateStoryboard } from '@/ai/flows/script-to-storyboard-flow';
 import { generateVideoFromScript } from '@/ai/flows/script-to-video-flow';
 import { generate2DVideoFromScript } from '@/ai/flows/script-to-2d-video-flow';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Upload, X } from 'lucide-react';
+import { Download, Loader2, Upload, X } from 'lucide-react';
 import SkitDisplay from '@/components/skit-display';
 import Image from 'next/image';
 
@@ -31,7 +31,7 @@ export default function Home() {
   const [videoDescription, setVideoDescription] = useState('');
   const [generatedOutput, setGeneratedOutput] = useState('');
   const [storyboard, setStoryboard] = useState<StoryboardScene[]>([]);
-  const [generatedVideo, setGeneratedVideo] = useState<string | null>(null);
+  const [generatedVideos, setGeneratedVideos] = useState<string[]>([]);
 
   const [loadingSkit, setLoadingSkit] = useState(false);
   const [loadingCreative, setLoadingCreative] = useState(false);
@@ -50,7 +50,7 @@ export default function Home() {
       setVideoDescription('');
       setGeneratedOutput('');
       setStoryboard([]);
-      setGeneratedVideo(null);
+      setGeneratedVideos([]);
       const reader = new FileReader();
       reader.onloadend = () => {
         setVideoPreview(reader.result as string);
@@ -123,7 +123,7 @@ export default function Home() {
     
     setGeneratedOutput('');
     setStoryboard([]);
-    setGeneratedVideo(null);
+    setGeneratedVideos([]);
 
     try {
       let response = '';
@@ -160,7 +160,7 @@ export default function Home() {
     }
     setAdvancedLoadingMode(mode);
     setStoryboard([]);
-    setGeneratedVideo(null);
+    setGeneratedVideos([]);
 
     try {
       if (mode === 'storyboard') {
@@ -168,10 +168,10 @@ export default function Home() {
         setStoryboard(response);
       } else if (mode === 'video') {
         const response = await generateVideoFromScript(generatedOutput);
-        setGeneratedVideo(response);
+        setGeneratedVideos(response);
       } else if (mode === '2d-video') {
         const response = await generate2DVideoFromScript(generatedOutput);
-        setGeneratedVideo(response);
+        setGeneratedVideos(response);
       }
     } catch (error) {
       console.error(`Error generating ${mode}:`, error);
@@ -183,6 +183,15 @@ export default function Home() {
     } finally {
       setAdvancedLoadingMode(null);
     }
+  };
+
+  const handleDownload = (dataUri: string, index: number) => {
+    const link = document.createElement('a');
+    link.href = dataUri;
+    link.download = `scene_${index + 1}.mp4`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
   
   return (
@@ -257,11 +266,11 @@ export default function Home() {
                   className="text-base"
                 />
                 <div className="mt-4 flex flex-wrap gap-2">
-                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingSkit || loadingCreative || loadingDescription} className="flex-grow md:flex-grow-0">
+                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingSkit || loadingCreative} className="flex-grow md:flex-grow-0">
                         {loadingSkit ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Funny Skit
                     </Button>
-                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingSkit || loadingCreative || loadingDescription} className="flex-grow md:flex-grow-0">
+                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingSkit || loadingCreative} className="flex-grow md:flex-grow-0">
                         {loadingCreative ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Creative Script
                     </Button>
@@ -298,7 +307,7 @@ export default function Home() {
         {(advancedLoadingMode !== null) && (
              <div className="flex flex-col items-center justify-center p-8 gap-4">
                 <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                <p className="text-muted-foreground">Generating {advancedLoadingMode.replace('-', ' ')}... this can take up to a minute.</p>
+                <p className="text-muted-foreground">Generating {advancedLoadingMode.replace('-', ' ')}... this can take a up to few minutes.</p>
              </div>
         )}
 
@@ -330,14 +339,25 @@ export default function Home() {
           </Card>
         )}
 
-        {generatedVideo && (
+        {generatedVideos.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Your Generated Video</CardTitle>
-              <CardDescription>The AI has generated a short video based on your script.</CardDescription>
+              <CardDescription>The AI has generated a short video for each scene in your script. Download them to assemble your final video.</CardDescription>
             </CardHeader>
-            <CardContent>
-                <video src={generatedVideo} controls className="w-full rounded-md aspect-video" />
+            <CardContent className="space-y-6">
+                {generatedVideos.map((videoUri, index) => (
+                  <div key={index} className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <h3 className="font-bold">Scene {index + 1}</h3>
+                      <Button size="sm" onClick={() => handleDownload(videoUri, index)}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Download
+                      </Button>
+                    </div>
+                    <video src={videoUri} controls className="w-full rounded-md aspect-video" />
+                  </div>
+                ))}
             </CardContent>
           </Card>
         )}
