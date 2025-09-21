@@ -20,7 +20,7 @@ const StoryboardOutputSchema = z.object({
   storyboard: z.array(SceneSchema),
 });
 
-export const StoryboardSceneSchema = z.object({
+const StoryboardSceneSchema = z.object({
   scene: z.number(),
   description: z.string(),
   shot: z.string(),

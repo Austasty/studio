@@ -8,7 +8,8 @@ import { Icons } from '@/components/icons';
 import { generateSkit } from '@/ai/flows/skit-generator-flow';
 import { generateCreativeScript } from '@/ai/flows/creative-script-flow';
 import { generateDescriptionFromVideo } from '@/ai/flows/video-to-description-flow';
-import { generateStoryboard, StoryboardScene } from '@/ai/flows/script-to-storyboard-flow';
+import { generateStoryboard } from '@/ai/flows/script-to-storyboard-flow';
+import type { StoryboardScene } from '@/ai/flows/script-to-storyboard-flow';
 import { generateVideoFromScript } from '@/ai/flows/script-to-video-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Upload, X } from 'lucide-react';
@@ -24,7 +25,8 @@ export default function Home() {
   const [storyboard, setStoryboard] = useState<StoryboardScene[]>([]);
   const [generatedVideo, setGeneratedVideo] = useState<string | null>(null);
 
-  const [loadingMode, setLoadingMode] = useState<GenerationMode | null>(null);
+  const [loadingSkit, setLoadingSkit] = useState(false);
+  const [loadingCreative, setLoadingCreative] = useState(false);
   const [loadingDescription, setLoadingDescription] = useState(false);
   const [advancedLoadingMode, setAdvancedLoadingMode] = useState<AdvancedGenerationMode | null>(null);
 
@@ -104,7 +106,13 @@ export default function Home() {
       });
       return;
     }
-    setLoadingMode(mode);
+
+    if (mode === 'skit') {
+      setLoadingSkit(true);
+    } else {
+      setLoadingCreative(true);
+    }
+    
     setGeneratedOutput('');
     setStoryboard([]);
     setGeneratedVideo(null);
@@ -125,7 +133,11 @@ export default function Home() {
         description: 'The AI failed to generate a response. Please try again later.',
       });
     } finally {
-      setLoadingMode(null);
+      if (mode === 'skit') {
+        setLoadingSkit(false);
+      } else {
+        setLoadingCreative(false);
+      }
     }
   };
 
@@ -234,12 +246,12 @@ export default function Home() {
                   className="text-base"
                 />
                 <div className="mt-4 flex flex-wrap gap-2">
-                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingMode !== null || loadingDescription} className="flex-grow md:flex-grow-0">
-                        {loadingMode === 'skit' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingSkit || loadingCreative || loadingDescription} className="flex-grow md:flex-grow-0">
+                        {loadingSkit ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Funny Skit
                     </Button>
-                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingMode !== null || loadingDescription} className="flex-grow md:flex-grow-0">
-                        {loadingMode === 'creative' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingSkit || loadingCreative || loadingDescription} className="flex-grow md:flex-grow-0">
+                        {loadingCreative ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Creative Script
                     </Button>
                 </div>
