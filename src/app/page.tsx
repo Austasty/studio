@@ -8,17 +8,26 @@ import { Icons } from '@/components/icons';
 import { generateSkit } from '@/ai/flows/skit-generator-flow';
 import { generateCreativeScript } from '@/ai/flows/creative-script-flow';
 import { generateDescriptionFromVideo } from '@/ai/flows/video-to-description-flow';
+import { generateStoryboard, StoryboardScene } from '@/ai/flows/script-to-storyboard-flow';
+import { generateVideoFromScript } from '@/ai/flows/script-to-video-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Upload, X } from 'lucide-react';
 import SkitDisplay from '@/components/skit-display';
+import Image from 'next/image';
 
 type GenerationMode = 'skit' | 'creative';
+type AdvancedGenerationMode = 'storyboard' | 'video';
 
 export default function Home() {
   const [videoDescription, setVideoDescription] = useState('');
   const [generatedOutput, setGeneratedOutput] = useState('');
+  const [storyboard, setStoryboard] = useState<StoryboardScene[]>([]);
+  const [generatedVideo, setGeneratedVideo] = useState<string | null>(null);
+
   const [loadingMode, setLoadingMode] = useState<GenerationMode | null>(null);
   const [loadingDescription, setLoadingDescription] = useState(false);
+  const [advancedLoadingMode, setAdvancedLoadingMode] = useState<AdvancedGenerationMode | null>(null);
+
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -28,8 +37,10 @@ export default function Home() {
     const file = event.target.files?.[0];
     if (file) {
       setVideoFile(file);
-      setVideoDescription(''); // Clear previous description
-      setGeneratedOutput(''); // Clear previous output
+      setVideoDescription('');
+      setGeneratedOutput('');
+      setStoryboard([]);
+      setGeneratedVideo(null);
       const reader = new FileReader();
       reader.onloadend = () => {
         setVideoPreview(reader.result as string);
@@ -95,6 +106,9 @@ export default function Home() {
     }
     setLoadingMode(mode);
     setGeneratedOutput('');
+    setStoryboard([]);
+    setGeneratedVideo(null);
+
     try {
       let response = '';
       if (mode === 'skit') {
@@ -112,6 +126,39 @@ export default function Home() {
       });
     } finally {
       setLoadingMode(null);
+    }
+  };
+
+  const handleAdvancedGeneration = async (mode: AdvancedGenerationMode) => {
+    if (!generatedOutput.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Please generate a script or skit first.',
+      });
+      return;
+    }
+    setAdvancedLoadingMode(mode);
+    setStoryboard([]);
+    setGeneratedVideo(null);
+
+    try {
+      if (mode === 'storyboard') {
+        const response = await generateStoryboard(generatedOutput);
+        setStoryboard(response);
+      } else if (mode === 'video') {
+        const response = await generateVideoFromScript(generatedOutput);
+        setGeneratedVideo(response);
+      }
+    } catch (error) {
+      console.error(`Error generating ${mode}:`, error);
+      toast({
+        variant: 'destructive',
+        title: `Error Generating ${mode.charAt(0).toUpperCase() + mode.slice(1)}`,
+        description: 'The AI failed to generate the content. This can happen with overloaded services or complex requests. Please try again later.',
+      });
+    } finally {
+      setAdvancedLoadingMode(null);
     }
   };
   
@@ -187,11 +234,11 @@ export default function Home() {
                   className="text-base"
                 />
                 <div className="mt-4 flex flex-wrap gap-2">
-                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingMode !== null} className="flex-grow md:flex-grow-0">
+                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingMode !== null || loadingDescription} className="flex-grow md:flex-grow-0">
                         {loadingMode === 'skit' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Funny Skit
                     </Button>
-                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingMode !== null} className="flex-grow md:flex-grow-0">
+                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingMode !== null || loadingDescription} className="flex-grow md:flex-grow-0">
                         {loadingMode === 'creative' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Creative Script
                     </Button>
@@ -200,22 +247,74 @@ export default function Home() {
           </Card>
         )}
 
-        {loadingMode !== null && (
-             <div className="flex items-center justify-center p-8">
-                <Loader2 className="w-12 h-12 animate-spin text-primary" />
-             </div>
-        )}
-
         {generatedOutput && (
           <Card>
             <CardHeader>
-              <CardTitle>Your New Creation!</CardTitle>
+              <CardTitle>3. Your New Creation!</CardTitle>
             </CardHeader>
             <CardContent>
               <SkitDisplay skit={generatedOutput} />
+              <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                 <Button onClick={() => handleAdvancedGeneration('storyboard')} disabled={advancedLoadingMode !== null} className="flex-grow md:flex-grow-0">
+                    {advancedLoadingMode === 'storyboard' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Generate Storyboard
+                </Button>
+                <Button onClick={() => handleAdvancedGeneration('video')} disabled={advancedLoadingMode !== null} className="flex-grow md:flex-grow-0">
+                    {advancedLoadingMode === 'video' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Generate Video
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
+
+        {(advancedLoadingMode !== null) && (
+             <div className="flex flex-col items-center justify-center p-8 gap-4">
+                <Loader2 className="w-12 h-12 animate-spin text-primary" />
+                <p className="text-muted-foreground">Generating {advancedLoadingMode}... this can take up to a minute.</p>
+             </div>
+        )}
+
+        {storyboard.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your Storyboard</CardTitle>
+              <CardDescription>Here are the key scenes from your script, with visual guides and shot directions.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {storyboard.map((scene) => (
+                <div key={scene.scene} className="grid md:grid-cols-2 gap-4 items-start">
+                  <div className="relative aspect-video">
+                     <Image
+                        src={scene.imageDataUri}
+                        alt={`Storyboard scene ${scene.scene}`}
+                        fill
+                        className="rounded-md object-cover border"
+                      />
+                  </div>
+                  <div className="space-y-2">
+                      <h3 className="font-bold">Scene {scene.scene}</h3>
+                      <p className="text-sm"><strong className='text-muted-foreground'>Shot:</strong> {scene.shot}</p>
+                      <p className="text-sm"><strong className='text-muted-foreground'>Description:</strong> {scene.description}</p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        {generatedVideo && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your Generated Video</CardTitle>
+              <CardDescription>The AI has generated a short video based on your script.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <video src={generatedVideo} controls className="w-full rounded-md aspect-video" />
+            </CardContent>
+          </Card>
+        )}
+
       </main>
     </div>
   );
