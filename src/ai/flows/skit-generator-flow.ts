@@ -16,7 +16,7 @@ export async function generateSkit(description: string): Promise<string> {
 
 const skitGeneratorPrompt = ai.definePrompt({
   name: 'skitGeneratorPrompt',
-  input: { schema: SkitInputSchema },
+  input: { schema: z.object({ prompt: SkitInputSchema }) },
   prompt: `
     You are a comedy writer.
     Your task is to take a description of a video and rewrite it into a short, simple, and funny comedy skit script.
@@ -42,7 +42,7 @@ const skitGeneratorFlow = ai.defineFlow(
     outputSchema: SkitOutputSchema,
   },
   async (description) => {
-    const response = await skitGeneratorPrompt(description);
+    const response = await skitGeneratorPrompt({ prompt: description });
     const output = response.text;
     
     if (!output) {

@@ -23,12 +23,8 @@ const scriptTo2DVideoFlow = ai.defineFlow(
   },
   async (script) => {
     let { operation } = await ai.generate({
-      model: googleAI.model('veo-2.0-generate-001'),
-      prompt: `Generate a short, 5-second video in a 2D animated cartoon style based on the following script: ${script}`,
-      config: {
-        durationSeconds: 5,
-        aspectRatio: '16:9',
-      },
+      model: googleAI.model('veo-3.0-generate-preview'),
+      prompt: `Generate an 8-second video with sound in a 2D animated cartoon style based on the following script: ${script}`,
     });
 
     if (!operation) {
