@@ -17,7 +17,7 @@ type GenerationMode = 'skit' | 'creative';
 export default function Home() {
   const [videoDescription, setVideoDescription] = useState('');
   const [generatedOutput, setGeneratedOutput] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loadingMode, setLoadingMode] = useState<GenerationMode | null>(null);
   const [loadingDescription, setLoadingDescription] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export default function Home() {
       });
       return;
     }
-    setLoading(true);
+    setLoadingMode(mode);
     setGeneratedOutput('');
     try {
       let response = '';
@@ -111,7 +111,7 @@ export default function Home() {
         description: 'The AI failed to generate a response. Please try again later.',
       });
     } finally {
-      setLoading(false);
+      setLoadingMode(null);
     }
   };
   
@@ -187,12 +187,12 @@ export default function Home() {
                   className="text-base"
                 />
                 <div className="mt-4 flex flex-wrap gap-2">
-                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loading} className="flex-grow md:flex-grow-0">
-                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    <Button onClick={() => handleGenerateCreativeContent('skit')} disabled={loadingMode !== null} className="flex-grow md:flex-grow-0">
+                        {loadingMode === 'skit' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Funny Skit
                     </Button>
-                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loading} className="flex-grow md:flex-grow-0">
-                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                     <Button onClick={() => handleGenerateCreativeContent('creative')} disabled={loadingMode !== null} className="flex-grow md:flex-grow-0">
+                        {loadingMode === 'creative' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Generate Creative Script
                     </Button>
                 </div>
@@ -200,7 +200,7 @@ export default function Home() {
           </Card>
         )}
 
-        {loading && (
+        {loadingMode !== null && (
              <div className="flex items-center justify-center p-8">
                 <Loader2 className="w-12 h-12 animate-spin text-primary" />
              </div>
