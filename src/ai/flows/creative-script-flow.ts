@@ -18,20 +18,20 @@ const creativeScriptGeneratorPrompt = ai.definePrompt({
   name: 'creativeScriptGeneratorPrompt',
   input: { schema: ScriptInputSchema },
   prompt: `
-    You are a visionary screenwriter and master storyteller.
-    Your task is to take a description of a video and transform it into a short, original, and highly creative script.
+    You are a screenwriter.
+    Your task is to take a description of a video and turn it into a simple script.
     
     RULES:
-    - **Be Imaginative:** Do not just retell the story. Find a new perspective. Reimagine the characters, the setting, the plot. What if the hero was the villain? What if the scene was set in space?
-    - **Be Original:** The script must be a new creation inspired by the video, not a direct adaptation.
+    - **Keep it Simple:** Use clear, simple, and easy-to-understand English.
+    - **Stay True to the Original:** The script should be about 80% similar to the video description. Do not radically change the story, characters, or setting.
     - **Format as a Script:** Use standard script formatting (e.g., SCENE HEADING, CHARACTER, Dialogue, (Action)).
-    - **Create a Compelling Narrative:** Even if short, the script should have a clear beginning, middle, and end.
+    - **Create a Clear Narrative:** The script should have a clear beginning, middle, and end based on the video.
     
     Here is the description of the video to transform:
     
     "{{prompt}}"
     
-    Now, write the new, more creative script.
+    Now, write the new script based on these rules.
   `,
 });
 

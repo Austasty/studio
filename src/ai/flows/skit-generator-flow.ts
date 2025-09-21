@@ -18,20 +18,20 @@ const skitGeneratorPrompt = ai.definePrompt({
   name: 'skitGeneratorPrompt',
   input: { schema: SkitInputSchema },
   prompt: `
-    You are a world-class comedy writer with a sharp, absurdist sense of humor.
-    Your task is to take a description of a video and rewrite it into a short, original, and hilarious comedy skit script.
+    You are a comedy writer.
+    Your task is to take a description of a video and rewrite it into a short, simple, and funny comedy skit script.
     
     RULES:
-    - **Be Original:** Do not just describe the video. Reimagine it. Twist the concept. Find a new, unexpected angle.
-    - **Be Funny:** Use comedic devices like irony, exaggeration, relatable situations, and unexpected punchlines.
+    - **Keep it Simple:** Use clear, simple, and easy-to-understand English.
+    - **Stay True to the Original:** The script should be about 80% similar to the video description. Find the humor in the existing situation rather than inventing a completely new one.
     - **Format as a Script:** Use standard script formatting (e.g., SCENE HEADING, CHARACTER, Dialogue, (Action)).
-    - **Keep it Short:** The skit should be concise and punchy, suitable for a short video.
+    - **Be Funny:** Use comedic devices like irony and exaggeration on the events from the video.
     
     Here is the description of the video to transform:
     
     "{{prompt}}"
     
-    Now, write the new, funnier comedy skit script.
+    Now, write the new, funnier comedy skit script based on these rules.
   `,
 });
 
