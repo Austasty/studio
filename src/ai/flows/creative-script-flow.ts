@@ -7,7 +7,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
-const ScriptInputSchema = z.string();
+const ScriptInputSchema = z.string().describe('A description of a video.');
 const ScriptOutputSchema = z.string();
 
 export async function generateCreativeScript(description: string): Promise<string> {

@@ -7,7 +7,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
-const SkitInputSchema = z.string();
+const SkitInputSchema = z.string().describe("A description of a video.");
 const SkitOutputSchema = z.string();
 
 export async function generateSkit(description: string): Promise<string> {
