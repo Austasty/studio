@@ -9,15 +9,23 @@ import { generateSkit } from '@/ai/flows/skit-generator-flow';
 import { generateCreativeScript } from '@/ai/flows/creative-script-flow';
 import { generateDescriptionFromVideo } from '@/ai/flows/video-to-description-flow';
 import { generateStoryboard } from '@/ai/flows/script-to-storyboard-flow';
-import type { StoryboardScene } from '@/ai/flows/script-to-storyboard-flow';
 import { generateVideoFromScript } from '@/ai/flows/script-to-video-flow';
+import { generate2DVideoFromScript } from '@/ai/flows/script-to-2d-video-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Upload, X } from 'lucide-react';
 import SkitDisplay from '@/components/skit-display';
 import Image from 'next/image';
 
 type GenerationMode = 'skit' | 'creative';
-type AdvancedGenerationMode = 'storyboard' | 'video';
+type AdvancedGenerationMode = 'storyboard' | 'video' | '2d-video';
+
+// This type was moved from the flow file to avoid a server export error
+export interface StoryboardScene {
+  scene: number;
+  description: string;
+  shot: string;
+  imageDataUri: string;
+}
 
 export default function Home() {
   const [videoDescription, setVideoDescription] = useState('');
@@ -161,12 +169,15 @@ export default function Home() {
       } else if (mode === 'video') {
         const response = await generateVideoFromScript(generatedOutput);
         setGeneratedVideo(response);
+      } else if (mode === '2d-video') {
+        const response = await generate2DVideoFromScript(generatedOutput);
+        setGeneratedVideo(response);
       }
     } catch (error) {
       console.error(`Error generating ${mode}:`, error);
       toast({
         variant: 'destructive',
-        title: `Error Generating ${mode.charAt(0).toUpperCase() + mode.slice(1)}`,
+        title: `Error Generating ${mode.charAt(0).toUpperCase() + mode.slice(1).replace('-', ' ')}`,
         description: 'The AI failed to generate the content. This can happen with overloaded services or complex requests. Please try again later.',
       });
     } finally {
@@ -275,6 +286,10 @@ export default function Home() {
                     {advancedLoadingMode === 'video' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Generate Video
                 </Button>
+                <Button onClick={() => handleAdvancedGeneration('2d-video')} disabled={advancedLoadingMode !== null} className="flex-grow md:flex-grow-0">
+                    {advancedLoadingMode === '2d-video' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Generate 2D Character Video
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -283,7 +298,7 @@ export default function Home() {
         {(advancedLoadingMode !== null) && (
              <div className="flex flex-col items-center justify-center p-8 gap-4">
                 <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                <p className="text-muted-foreground">Generating {advancedLoadingMode}... this can take up to a minute.</p>
+                <p className="text-muted-foreground">Generating {advancedLoadingMode.replace('-', ' ')}... this can take up to a minute.</p>
              </div>
         )}
 
