@@ -29,10 +29,7 @@ const videoToDescriptionFlow = ai.defineFlow(
           This description will be used by a writer to reimagine the story. Be as descriptive as possible.
         `},
         { media: { url: videoDataUri } }
-      ],
-      output: {
-        schema: z.string(),
-      }
+      ]
     });
 
     if (!output) {
