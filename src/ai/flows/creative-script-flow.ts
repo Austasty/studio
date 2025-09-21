@@ -17,7 +17,6 @@ export async function generateCreativeScript(description: string): Promise<strin
 const creativeScriptGeneratorPrompt = ai.definePrompt({
   name: 'creativeScriptGeneratorPrompt',
   input: { schema: ScriptInputSchema },
-  output: { schema: ScriptOutputSchema },
   prompt: `
     You are a visionary screenwriter and master storyteller.
     Your task is to take a description of a video and transform it into a short, original, and highly creative script.
@@ -43,7 +42,8 @@ const creativeScriptGeneratorFlow = ai.defineFlow(
     outputSchema: ScriptOutputSchema,
   },
   async (description) => {
-    const { output } = await creativeScriptGeneratorPrompt(description);
+    const response = await creativeScriptGeneratorPrompt(description);
+    const output = response.text;
     
     if (!output) {
       throw new Error('AI model returned no output.');
