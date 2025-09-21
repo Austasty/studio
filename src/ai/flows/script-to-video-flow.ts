@@ -42,7 +42,8 @@ const scriptToVideoFlow = ai.defineFlow(
       }
 
       if (operation.error) {
-        throw new Error(`Failed to generate video for a scene: ${operation.error.message}`);
+        console.error(`Failed to generate video for a scene: ${operation.error.message}`);
+        return null;
       }
 
       const video = operation.output?.message?.content.find((p) => !!p.media);
