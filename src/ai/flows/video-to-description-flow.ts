@@ -23,6 +23,7 @@ const videoToDescriptionFlow = ai.defineFlow(
   },
   async ({ videoDataUri }) => {
     const response = await ai.generate({
+      model: 'googleai/gemini-1.5-flash',
       prompt: [
         { text: `
           Analyze the provided video and generate a concise but detailed description.
