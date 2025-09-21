@@ -11,23 +11,9 @@ const VideoInputSchema = z.object({
   videoDataUri: z.string().describe("A video file encoded as a data URI."),
 });
 
-const VideoDescriptionOutputSchema = z.string();
-
 export async function generateDescriptionFromVideo(input: z.infer<typeof VideoInputSchema>): Promise<string> {
   return videoToDescriptionFlow(input);
 }
-
-const videoDescriptionPrompt = ai.definePrompt({
-  name: 'videoDescriptionPrompt',
-  input: VideoInputSchema,
-  output: { schema: VideoDescriptionOutputSchema },
-  prompt: `
-    Analyze the provided video and generate a concise but detailed description of its core elements: the setting, characters, key actions, overall mood, and narrative.
-    This description will be used by a writer to reimagine the story. Be as descriptive as possible.
-
-    Video: {{media url=videoDataUri}}
-  `,
-});
 
 const videoToDescriptionFlow = ai.defineFlow(
   {
@@ -35,8 +21,19 @@ const videoToDescriptionFlow = ai.defineFlow(
     inputSchema: VideoInputSchema,
     outputSchema: z.string(),
   },
-  async (input) => {
-    const { output } = await videoDescriptionPrompt(input);
+  async ({ videoDataUri }) => {
+    const { output } = await ai.generate({
+      prompt: [
+        { text: `
+          Analyze the provided video and generate a concise but detailed description of its core elements: the setting, characters, key actions, overall mood, and narrative.
+          This description will be used by a writer to reimagine the story. Be as descriptive as possible.
+        `},
+        { media: { url: videoDataUri } }
+      ],
+      output: {
+        schema: z.string(),
+      }
+    });
 
     if (!output) {
       throw new Error('Failed to generate video description.');
