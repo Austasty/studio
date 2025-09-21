@@ -19,7 +19,7 @@ export async function generateDescriptionFromVideo(input: z.infer<typeof VideoIn
 
 const videoDescriptionPrompt = ai.definePrompt({
   name: 'videoDescriptionPrompt',
-  input: { schema: VideoInputSchema },
+  input: VideoInputSchema,
   output: { schema: VideoDescriptionOutputSchema },
   prompt: `
     Analyze the provided video and generate a concise but detailed description of its core elements: the setting, characters, key actions, overall mood, and narrative.
