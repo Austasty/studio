@@ -36,12 +36,12 @@ const videoToDescriptionFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (input) => {
-    const { output: description } = await videoDescriptionPrompt(input);
+    const { output } = await videoDescriptionPrompt(input);
 
-    if (!description) {
+    if (!output) {
       throw new Error('Failed to generate video description.');
     }
 
-    return description;
+    return output;
   }
 );
