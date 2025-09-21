@@ -136,7 +136,7 @@ export default function Home() {
             <Tabs defaultValue="upload">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="upload">Upload Video</TabsTrigger>
-                <TabsTrigger value="describe">Describe Manually (Skit Only)</TabsTrigger>
+                <TabsTrigger value="describe">Describe (Skit Only)</TabsTrigger>
               </TabsList>
               <TabsContent value="upload" className="pt-4">
                 {!videoPreview ? (
