@@ -121,7 +121,7 @@ export default function Home() {
     <div className="container mx-auto max-w-3xl p-4 md:p-6">
       <header className="mb-8 flex flex-col items-center justify-center gap-2 text-center">
         <Icons.logo className="h-12 w-12 text-primary" />
-        <h1 className="text-4xl font-bold tracking-tight">AI Video Transformer</h1>
+        <h1 className="text-4xl font-bold tracking-tight">Cliptra</h1>
         <p className="text-muted-foreground">
           Upload a video or describe one, and I&apos;ll rewrite it into something new!
         </p>

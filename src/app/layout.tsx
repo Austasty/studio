@@ -7,7 +7,7 @@ import { Inter } from 'next/font/google';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'AI Video Transformer',
+  title: 'Cliptra',
   description: 'Generate comedy skits or summaries from your videos.',
 };
 
