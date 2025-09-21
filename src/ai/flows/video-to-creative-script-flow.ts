@@ -21,7 +21,7 @@ export async function generateCreativeScriptFromVideo(input: z.infer<typeof Vide
   return videoToCreativeScriptFlow(input);
 }
 
-const videoDescriptionPrompt = ai.definePrompt({
+const videoDescriptionForCreativeScriptPrompt = ai.definePrompt({
   name: 'videoDescriptionForCreativeScriptPrompt',
   input: { schema: VideoInputSchema },
   output: { schema: VideoDescriptionOutputSchema },
@@ -39,13 +39,9 @@ const videoToCreativeScriptFlow = ai.defineFlow(
     inputSchema: VideoInputSchema,
     outputSchema: z.string(),
   },
-  async ({ videoDataUri }) => {
+  async (input) => {
     // Step 1: Generate a description of the video.
-    const { output: description } = await ai.generate({
-        model: 'googleai/gemini-2.5-pro',
-        prompt: videoDescriptionPrompt,
-        input: { videoDataUri },
-    });
+    const { output: description } = await videoDescriptionForCreativeScriptPrompt(input);
 
     if (!description) {
       throw new Error('Failed to generate video description.');

@@ -35,12 +35,8 @@ const videoSummarizerFlow = ai.defineFlow(
     inputSchema: VideoInputSchema,
     outputSchema: z.string(),
   },
-  async ({ videoDataUri }) => {
-    const { output: summary } = await ai.generate({
-        model: 'googleai/gemini-2.5-pro',
-        prompt: videoSummaryPrompt,
-        input: { videoDataUri },
-    });
+  async (input) => {
+    const { output: summary } = await videoSummaryPrompt(input);
 
     if (!summary) {
       throw new Error('Failed to generate video summary.');

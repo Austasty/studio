@@ -30,7 +30,7 @@ const creativeScriptGeneratorPrompt = ai.definePrompt({
     
     Here is the description of the video to transform:
     
-    "{{{description}}}"
+    "{{prompt}}"
     
     Now, write the new, more creative script.
   `,
@@ -43,11 +43,7 @@ const creativeScriptGeneratorFlow = ai.defineFlow(
     outputSchema: ScriptOutputSchema,
   },
   async (description) => {
-    const { output } = await ai.generate({
-      model: 'googleai/gemini-2.5-pro',
-      prompt: creativeScriptGeneratorPrompt,
-      input: { description },
-    });
+    const { output } = await creativeScriptGeneratorPrompt(description);
     
     if (!output) {
       throw new Error('AI model returned no output.');

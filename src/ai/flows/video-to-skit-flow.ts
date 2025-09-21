@@ -21,8 +21,8 @@ export async function generateSkitFromVideo(input: z.infer<typeof VideoInputSche
   return videoToSkitFlow(input);
 }
 
-const videoDescriptionPrompt = ai.definePrompt({
-  name: 'videoDescriptionPrompt',
+const videoDescriptionForSkitPrompt = ai.definePrompt({
+  name: 'videoDescriptionForSkitPrompt',
   input: { schema: VideoInputSchema },
   output: { schema: VideoDescriptionOutputSchema },
   prompt: `
@@ -39,13 +39,9 @@ const videoToSkitFlow = ai.defineFlow(
     inputSchema: VideoInputSchema,
     outputSchema: z.string(),
   },
-  async ({ videoDataUri }) => {
+  async (input) => {
     // Step 1: Generate a description of the video.
-    const { output: description } = await ai.generate({
-        model: 'googleai/gemini-2.5-pro',
-        prompt: videoDescriptionPrompt,
-        input: { videoDataUri },
-    });
+    const { output: description } = await videoDescriptionForSkitPrompt(input);
 
     if (!description) {
       throw new Error('Failed to generate video description.');

@@ -30,7 +30,7 @@ const skitGeneratorPrompt = ai.definePrompt({
     
     Here is the description of the video to transform:
     
-    "{{{description}}}"
+    "{{prompt}}"
     
     Now, write the new, funnier comedy skit script.
   `,
@@ -43,11 +43,7 @@ const skitGeneratorFlow = ai.defineFlow(
     outputSchema: SkitOutputSchema,
   },
   async (description) => {
-    const { output } = await ai.generate({
-      model: 'googleai/gemini-2.5-pro',
-      prompt: skitGeneratorPrompt,
-      input: { description },
-    });
+    const { output } = await skitGeneratorPrompt(description);
     
     if (!output) {
       throw new Error('AI model returned no output.');
