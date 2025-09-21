@@ -91,7 +91,7 @@ export default function Home() {
 
     try {
       const videoDataUri = await fileToDataURI(videoFile);
-      const response = await generateDescriptionFromVideo({ videoDataUri });
+      const response = await generateDescriptionFromVideo(videoDataUri);
       setVideoDescription(response);
     } catch (error) {
       console.error('Error generating description:', error);

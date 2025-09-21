@@ -7,12 +7,10 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
-const VideoInputSchema = z.object({
-  videoDataUri: z.string().describe("A video file encoded as a data URI."),
-});
+const VideoInputSchema = z.string().describe("A video file encoded as a data URI.");
 
-export async function generateDescriptionFromVideo(input: z.infer<typeof VideoInputSchema>): Promise<string> {
-  return videoToDescriptionFlow(input);
+export async function generateDescriptionFromVideo(videoDataUri: string): Promise<string> {
+  return videoToDescriptionFlow(videoDataUri);
 }
 
 const videoToDescriptionFlow = ai.defineFlow(
@@ -21,7 +19,7 @@ const videoToDescriptionFlow = ai.defineFlow(
     inputSchema: VideoInputSchema,
     outputSchema: z.string(),
   },
-  async ({ videoDataUri }) => {
+  async (videoDataUri) => {
     const response = await ai.generate({
       model: 'googleai/gemini-1.5-flash',
       prompt: [
