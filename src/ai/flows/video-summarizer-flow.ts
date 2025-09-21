@@ -38,7 +38,7 @@ const videoSummarizerFlow = ai.defineFlow(
   async ({ videoDataUri }) => {
     const { output: summary } = await ai.generate({
         model: 'googleai/gemini-2.5-pro',
-        prompt: { template: videoSummaryPrompt },
+        prompt: videoSummaryPrompt,
         input: { videoDataUri },
     });
 

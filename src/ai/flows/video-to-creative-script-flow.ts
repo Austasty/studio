@@ -43,7 +43,7 @@ const videoToCreativeScriptFlow = ai.defineFlow(
     // Step 1: Generate a description of the video.
     const { output: description } = await ai.generate({
         model: 'googleai/gemini-2.5-pro',
-        prompt: { template: videoDescriptionPrompt },
+        prompt: videoDescriptionPrompt,
         input: { videoDataUri },
     });
 

@@ -45,7 +45,7 @@ const creativeScriptGeneratorFlow = ai.defineFlow(
   async (description) => {
     const { output } = await ai.generate({
       model: 'googleai/gemini-2.5-pro',
-      prompt: { template: creativeScriptGeneratorPrompt },
+      prompt: creativeScriptGeneratorPrompt,
       input: { description },
     });
     

@@ -45,7 +45,7 @@ const skitGeneratorFlow = ai.defineFlow(
   async (description) => {
     const { output } = await ai.generate({
       model: 'googleai/gemini-2.5-pro',
-      prompt: { template: skitGeneratorPrompt },
+      prompt: skitGeneratorPrompt,
       input: { description },
     });
     
