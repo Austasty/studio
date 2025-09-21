@@ -115,11 +115,6 @@ export default function Home() {
     }
   };
   
-  const modeTitles: Record<GenerationMode, string> = {
-    skit: 'Your New Comedy Skit!',
-    creative: 'Your New Creative Script!',
-  };
-
   return (
     <div className="container mx-auto max-w-3xl p-4 md:p-6">
       <header className="mb-8 flex flex-col items-center justify-center gap-2 text-center">
@@ -214,7 +209,6 @@ export default function Home() {
         {generatedOutput && (
           <Card>
             <CardHeader>
-               {/* This title is now dynamic based on what was last generated */}
               <CardTitle>Your New Creation!</CardTitle>
             </CardHeader>
             <CardContent>
