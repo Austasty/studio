@@ -34,7 +34,7 @@ export async function generateStoryboard(script: string): Promise<StoryboardScen
 
 const storyboardPrompt = ai.definePrompt({
   name: 'storyboardPrompt',
-  input: { schema: StoryboardInputSchema },
+  input: { schema: z.object({ prompt: StoryboardInputSchema }) },
   output: { schema: StoryboardOutputSchema },
   prompt: `
     You are a film director. Your task is to read the following script and break it down into a series of distinct scenes for a storyboard.
@@ -57,7 +57,7 @@ const scriptToStoryboardFlow = ai.defineFlow(
     outputSchema: z.array(StoryboardSceneSchema),
   },
   async (script) => {
-    const { output } = await storyboardPrompt(script);
+    const { output } = await storyboardPrompt({ prompt: script });
     if (!output?.storyboard) {
       throw new Error('Failed to generate storyboard scenes.');
     }
