@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,7 +12,6 @@ import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -46,6 +45,8 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 export default function ProfilePage() {
   const { toast } = useToast();
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const coverImageInputRef = useRef<HTMLInputElement>(null);
+  const profileImageInputRef = useRef<HTMLInputElement>(null);
 
   const [user, setUser] = useState({
     name: 'Jane Doe',
@@ -87,6 +88,20 @@ export default function ProfilePage() {
     });
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, imageType: 'cover' | 'profile') => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const imageUrl = URL.createObjectURL(file);
+      if (imageType === 'cover') {
+        setUser(prev => ({...prev, coverUrl: imageUrl}));
+        toast({ title: 'Cover photo updated.' });
+      } else {
+        setUser(prev => ({...prev, avatarUrl: imageUrl}));
+        toast({ title: 'Profile picture updated.' });
+      }
+    }
+  };
+
 
   return (
     <div className="bg-secondary/50 min-h-full">
@@ -102,18 +117,38 @@ export default function ProfilePage() {
                 data-ai-hint="abstract background"
               />
               <div className="absolute bottom-4 right-4">
-                  <Button variant="secondary" size="sm" onClick={handleFeatureComingSoon}>
+                  <Button variant="secondary" size="sm" onClick={() => coverImageInputRef.current?.click()}>
                       <Camera className="mr-2 h-4 w-4" />
                       Edit cover
                   </Button>
+                  <input
+                    type="file"
+                    ref={coverImageInputRef}
+                    onChange={(e) => handleImageChange(e, 'cover')}
+                    className="hidden"
+                    accept="image/*"
+                  />
               </div>
             </div>
             <div className="p-4 relative">
-              <div className="absolute -top-16 left-4">
+              <div className="absolute -top-16 left-4 group">
                 <Avatar className="w-32 h-32 border-4 border-card">
                   <AvatarImage src={user.avatarUrl} alt={user.name} />
                   <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
                 </Avatar>
+                <div 
+                  className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  onClick={() => profileImageInputRef.current?.click()}
+                >
+                  <Camera className="h-8 w-8 text-white" />
+                </div>
+                 <input
+                    type="file"
+                    ref={profileImageInputRef}
+                    onChange={(e) => handleImageChange(e, 'profile')}
+                    className="hidden"
+                    accept="image/*"
+                  />
               </div>
 
               <div className="flex justify-end gap-2">
@@ -222,5 +257,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
