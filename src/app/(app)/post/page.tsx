@@ -40,7 +40,6 @@ const postFormSchema = z.object({
     (a) => parseFloat(z.string().parse(a)),
     z.number().positive('Price must be a positive number.')
   ),
-  country: z.string({ required_error: 'Please select a country.' }),
   state: z.string({ required_error: 'Please select a state.' }),
   localGovernment: z.string({ required_error: 'Please select a local government.' }),
   category: z.string({ required_error: 'Please select a category.' }),
@@ -65,25 +64,21 @@ export default function PostPage() {
     resolver: zodResolver(postFormSchema),
   });
   
-  const selectedCountry = form.watch('country');
   const selectedState = form.watch('state');
 
   const states = useMemo(() => {
-    return countries.find(c => c.name === selectedCountry)?.states || [];
-  }, [selectedCountry]);
+    if (!userProfile?.country) return [];
+    return countries.find(c => c.name === userProfile.country)?.states || [];
+  }, [userProfile]);
 
   const localGovernments = useMemo(() => {
     return states.find(s => s.name === selectedState)?.localGovernments || [];
   }, [selectedState, states]);
 
   const currencySymbol = useMemo(() => {
-    return countries.find(c => c.name === userProfile?.country)?.currency || '$';
+    if (!userProfile?.country) return '$';
+    return countries.find(c => c.name === userProfile.country)?.currency || '$';
   }, [userProfile]);
-
-  useEffect(() => {
-      form.setValue('state', '');
-      form.setValue('localGovernment', '');
-  }, [selectedCountry, form]);
 
   useEffect(() => {
     form.setValue('localGovernment', '');
@@ -102,7 +97,7 @@ export default function PostPage() {
   };
 
   const onSubmit = async (data: PostFormValues) => {
-    if (!auth.currentUser) {
+    if (!auth.currentUser || !userProfile) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to post.' });
       return;
     }
@@ -118,6 +113,7 @@ export default function PostPage() {
 
       await addDoc(collection(firestore, 'products'), {
         ...data,
+        country: userProfile.country,
         sellerId: auth.currentUser.uid,
         imageUrls: imageUrls,
         createdAt: serverTimestamp(),
@@ -237,7 +233,7 @@ export default function PostPage() {
                     name="price"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Price</FormLabel>
+                        <FormLabel>Price ({userProfile?.country})</FormLabel>
                         <FormControl>
                             <div className="relative">
                                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -254,32 +250,13 @@ export default function PostPage() {
 
                  <div className="space-y-4">
                     <FormLabel>Location</FormLabel>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="country"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select Country" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {countries.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                       <FormField
                             control={form.control}
                             name="state"
                             render={({ field }) => (
                                 <FormItem>
-                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting || !selectedCountry}>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting || !userProfile?.country}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select State" />
@@ -330,5 +307,3 @@ export default function PostPage() {
     </div>
   );
 }
-
-    
