@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BadgeCheck, Camera, Star } from 'lucide-react';
+import { BadgeCheck, Camera, Star, PlusCircle } from 'lucide-react';
 import Image from 'next/image';
 
 const products = [
@@ -67,7 +67,11 @@ export default function ProfilePage() {
                 </Avatar>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Add to Story
+                </Button>
                 <Button>Edit profile</Button>
               </div>
 
