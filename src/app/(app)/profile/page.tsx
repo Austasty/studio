@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/hooks/use-toast';
 import { BadgeCheck, Camera, Star, PlusCircle } from 'lucide-react';
 import Image from 'next/image';
 
@@ -27,6 +28,15 @@ const products = [
 
 
 export default function ProfilePage() {
+  const { toast } = useToast();
+
+  const handleFeatureComingSoon = () => {
+    toast({
+      title: 'Feature Coming Soon',
+      description: 'This functionality is under development.',
+    });
+  };
+
   const user = {
     name: 'Jane Doe',
     isVerified: true,
@@ -53,7 +63,7 @@ export default function ProfilePage() {
                 data-ai-hint="abstract background"
               />
               <div className="absolute bottom-4 right-4">
-                  <Button variant="secondary" size="sm">
+                  <Button variant="secondary" size="sm" onClick={handleFeatureComingSoon}>
                       <Camera className="mr-2 h-4 w-4" />
                       Edit cover
                   </Button>
@@ -68,11 +78,11 @@ export default function ProfilePage() {
               </div>
 
               <div className="flex justify-end gap-2">
-                <Button variant="secondary">
+                <Button variant="secondary" onClick={handleFeatureComingSoon}>
                   <PlusCircle className="mr-2 h-4 w-4" />
                   Add to Story
                 </Button>
-                <Button>Edit profile</Button>
+                <Button onClick={handleFeatureComingSoon}>Edit profile</Button>
               </div>
 
               <div className="mt-12 space-y-2">
