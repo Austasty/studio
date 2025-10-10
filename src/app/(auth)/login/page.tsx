@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -8,19 +9,29 @@ import { Label } from '@/components/ui/label';
 import { Icons } from '@/components/icons';
 import { Chrome, Facebook } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/firebase';
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import { useAuth, useFirestore } from '@/firebase';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, UserCredential } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { doc, setDoc } from 'firebase/firestore';
+
+const countries = [
+  { name: 'United States', code: 'US', currency: '$' },
+  { name: 'Nigeria', code: 'NG', currency: '₦' },
+  { name: 'United Kingdom', code: 'GB', currency: '£' },
+];
 
 export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [country, setCountry] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handlePasswordReset = async () => {
@@ -49,20 +60,43 @@ export default function LoginPage() {
     setIsLoading(false);
   };
 
+  const createUserProfile = async (userCredential: UserCredential, country: string) => {
+    const user = userCredential.user;
+    const userDocRef = doc(firestore, 'users', user.uid);
+    try {
+        await setDoc(userDocRef, {
+            uid: user.uid,
+            email: user.email,
+            country: country,
+            verificationStatus: 'New User',
+            createdAt: new Date(),
+        });
+    } catch (error: any) {
+        console.error("Error creating user profile: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Profile Creation Failed',
+            description: 'Could not save your profile information. Please contact support.',
+        });
+    }
+  }
+
   const handleAuthAction = async () => {
     setIsLoading(true);
     if (mode === 'signup') {
       if (password !== confirmPassword) {
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Passwords do not match.',
-        });
+        toast({ variant: 'destructive', title: 'Error', description: 'Passwords do not match.' });
+        setIsLoading(false);
+        return;
+      }
+      if (!country) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please select a country.' });
         setIsLoading(false);
         return;
       }
       try {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        await createUserProfile(userCredential, country);
         router.push('/home');
       } catch (error: any) {
         toast({
@@ -111,6 +145,19 @@ export default function LoginPage() {
                 disabled={isLoading}
               />
             </div>
+            {mode === 'signup' && (
+                <div className="space-y-2">
+                    <Label htmlFor="country">Country</Label>
+                    <Select onValueChange={setCountry} disabled={isLoading}>
+                        <SelectTrigger id="country">
+                            <SelectValue placeholder="Select your country" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {countries.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+            )}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
@@ -179,3 +226,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    

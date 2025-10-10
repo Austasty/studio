@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,12 +11,27 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useAuth, useFirestore } from '@/firebase';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { addDoc, collection, doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
+
+const countries = [
+    { name: 'United States', code: 'US', currency: '$', states: [
+        { name: 'California', localGovernments: ['Los Angeles', 'San Francisco'] },
+        { name: 'New York', localGovernments: ['New York City', 'Buffalo'] }
+    ]},
+    { name: 'Nigeria', code: 'NG', currency: '₦', states: [
+        { name: 'Lagos', localGovernments: ['Ikeja', 'Badagry'] },
+        { name: 'Abuja', localGovernments: ['Gwagwalada', 'Kuje'] }
+    ]},
+    { name: 'United Kingdom', code: 'GB', currency: '£', states: [
+        { name: 'England', localGovernments: ['London', 'Manchester'] },
+        { name: 'Scotland', localGovernments: ['Edinburgh', 'Glasgow'] }
+    ]}
+];
 
 const postFormSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters.'),
@@ -25,7 +40,9 @@ const postFormSchema = z.object({
     (a) => parseFloat(z.string().parse(a)),
     z.number().positive('Price must be a positive number.')
   ),
-  location: z.string().min(2, 'Location is required.'),
+  country: z.string({ required_error: 'Please select a country.' }),
+  state: z.string({ required_error: 'Please select a state.' }),
+  localGovernment: z.string({ required_error: 'Please select a local government.' }),
   category: z.string({ required_error: 'Please select a category.' }),
 });
 
@@ -41,9 +58,36 @@ export default function PostPage() {
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const userRef = useMemoFirebase(() => auth.currentUser ? doc(firestore, 'users', auth.currentUser.uid) : null, [auth.currentUser, firestore]);
+  const { data: userProfile } = useDoc(userRef);
+
   const form = useForm<PostFormValues>({
     resolver: zodResolver(postFormSchema),
   });
+  
+  const selectedCountry = form.watch('country');
+  const selectedState = form.watch('state');
+
+  const states = useMemo(() => {
+    return countries.find(c => c.name === selectedCountry)?.states || [];
+  }, [selectedCountry]);
+
+  const localGovernments = useMemo(() => {
+    return states.find(s => s.name === selectedState)?.localGovernments || [];
+  }, [selectedState, states]);
+
+  const currencySymbol = useMemo(() => {
+    return countries.find(c => c.name === userProfile?.country)?.currency || '$';
+  }, [userProfile]);
+
+  useEffect(() => {
+      form.setValue('state', '');
+      form.setValue('localGovernment', '');
+  }, [selectedCountry, form]);
+
+  useEffect(() => {
+    form.setValue('localGovernment', '');
+  }, [selectedState, form]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -70,8 +114,6 @@ export default function PostPage() {
     setIsSubmitting(true);
 
     try {
-      // In a real app, you would upload images to Firebase Storage here and get the URLs.
-      // For now, we'll use placeholders.
       const imageUrls = imagePreviews.map((_, index) => `https://picsum.photos/seed/prod${Date.now()}${index}/600/400`);
 
       await addDoc(collection(firestore, 'products'), {
@@ -189,34 +231,90 @@ export default function PostPage() {
                   )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="price"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Price ($)</FormLabel>
+                        <FormLabel>Price</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="e.g., 75.00" {...field} disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                   <FormField
-                    control={form.control}
-                    name="location"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Location</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g., New York, NY" {...field} disabled={isSubmitting} />
+                            <div className="relative">
+                                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                    <span className="text-muted-foreground sm:text-sm">{currencySymbol}</span>
+                                </div>
+                                <Input type="number" placeholder="75.00" className="pl-7" {...field} disabled={isSubmitting} />
+                            </div>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
+
+                 <div className="space-y-4">
+                    <FormLabel>Location</FormLabel>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="country"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select Country" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {countries.map(c => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="state"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting || !selectedCountry}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select State" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {states.map(s => <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="localGovernment"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting || !selectedState}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select Local Govt." />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {localGovernments.map(lg => <SelectItem key={lg} value={lg}>{lg}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                </div>
+
 
               </CardContent>
               <CardFooter>
@@ -232,3 +330,5 @@ export default function PostPage() {
     </div>
   );
 }
+
+    
