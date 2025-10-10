@@ -21,11 +21,33 @@ export default function Header() {
     <header className="fixed top-0 left-0 right-0 bg-card border-b z-50 shadow-sm">
       <div className="container mx-auto max-w-2xl px-2">
         <div className="flex items-center justify-between h-14">
-            <Link href="/home" className='flex items-center gap-2'>
-                <Icons.logo className="h-8 w-8 text-primary" />
-                <h1 className="text-2xl font-bold text-primary">TrustMart</h1>
-            </Link>
-            <nav className="flex items-center h-full">
+            <div className="hidden sm:flex items-center gap-2">
+                <Link href="/home" className='flex items-center gap-2'>
+                    <Icons.logo className="h-8 w-8 text-primary" />
+                    <h1 className="text-2xl font-bold text-primary">TrustMart</h1>
+                </Link>
+            </div>
+            {/* Mobile Nav: Full width tabs */}
+            <nav className="sm:hidden flex items-center h-full w-full">
+                <div className='flex justify-around w-full'>
+                    {navItems.map((item) => (
+                        <Link
+                        key={item.href}
+                        href={item.href}
+                        className={cn(
+                            'flex items-center justify-center h-full px-2 text-sm font-medium w-full',
+                            pathname === item.href
+                            ? 'text-primary border-b-2 border-primary'
+                            : 'text-muted-foreground'
+                        )}
+                        >
+                        <item.icon className="h-6 w-6" />
+                        </Link>
+                    ))}
+                </div>
+            </nav>
+            {/* Desktop Nav */}
+            <nav className="hidden sm:flex items-center h-full">
             {navItems.map((item) => (
                 <Link
                 key={item.href}
