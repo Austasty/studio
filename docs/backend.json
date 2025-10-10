@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the TrustMart marketplace.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "User's phone number for authentication and contact.",
+          "format": "string"
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "profilePicture": {
+          "type": "string",
+          "description": "URL of the user's profile picture.",
+          "format": "uri"
+        },
+        "bio": {
+          "type": "string",
+          "description": "User's biography or description."
+        },
+        "rating": {
+          "type": "number",
+          "description": "User's average rating as a seller or buyer."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "description": "Verification status of the user (New User, Verified, Super Seller)."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a product listed for sale on the marketplace.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Product entity."
+        },
+        "sellerId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Product).  The ID of the user selling the product."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the product."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "Price of the product."
+        },
+        "location": {
+          "type": "string",
+          "description": "Location of the product for sale."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the product (Phones, Laptops, etc.)."
+        },
+        "imageUrls": {
+          "type": "array",
+          "description": "URLs of the product images.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "sellerId",
+        "title",
+        "description",
+        "price",
+        "location",
+        "category",
+        "imageUrls"
+      ]
+    },
+    "Escrow": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Escrow",
+      "type": "object",
+      "description": "Represents an escrow transaction for a product sale.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Escrow entity."
+        },
+        "buyerId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Escrow). The ID of the buyer in the transaction."
+        },
+        "sellerId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Escrow). The ID of the seller in the transaction."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N Escrow). The ID of the product being sold."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount of money held in escrow."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the escrow transaction (Payment Held, Funds Released, Dispute)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of when the escrow transaction was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "buyerId",
+        "sellerId",
+        "productId",
+        "amount",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ChatMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChatMessage",
+      "type": "object",
+      "description": "Represents a message in a chat between two users.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ChatMessage entity."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ChatMessage). The ID of the user sending the message."
+        },
+        "receiverId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ChatMessage). The ID of the user receiving the message."
+        },
+        "messageText": {
+          "type": "string",
+          "description": "The content of the message."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the message was sent.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "senderId",
+        "receiverId",
+        "messageText",
+        "timestamp"
+      ]
+    },
+    "Review": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Review",
+      "type": "object",
+      "description": "Represents a review given by one user to another.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Review entity."
+        },
+        "reviewerId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Review). The ID of the user writing the review."
+        },
+        "revieweeId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Review). The ID of the user being reviewed."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The rating given in the review."
+        },
+        "comment": {
+          "type": "string",
+          "description": "The text comment associated with the review."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the review was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "reviewerId",
+        "revieweeId",
+        "rating",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Includes fields like phoneNumber, email, profilePicture, bio, rating, and verificationStatus.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores product listings. Includes denormalized 'sellerVerificationStatus' from the seller's user document for authorization independence.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier for the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/escrows/{escrowId}",
+        "definition": {
+          "entityName": "Escrow",
+          "schema": {
+            "$ref": "#/backend/entities/Escrow"
+          },
+          "description": "Stores escrow transaction details. Includes buyerId, sellerId, productId, amount, status, and createdAt.",
+          "params": [
+            {
+              "name": "escrowId",
+              "description": "The unique identifier for the escrow transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/chats/{chatId}/messages/{messageId}",
+        "definition": {
+          "entityName": "ChatMessage",
+          "schema": {
+            "$ref": "#/backend/entities/ChatMessage"
+          },
+          "description": "Stores chat messages between users.",
+          "params": [
+            {
+              "name": "chatId",
+              "description": "The unique identifier for the chat."
+            },
+            {
+              "name": "messageId",
+              "description": "The unique identifier for the message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/reviews/{reviewId}",
+        "definition": {
+          "entityName": "Review",
+          "schema": {
+            "$ref": "#/backend/entities/Review"
+          },
+          "description": "Stores user reviews. Includes reviewerId, revieweeId, rating, comment, and timestamp.",
+          "params": [
+            {
+              "name": "reviewId",
+              "description": "The unique identifier for the review."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection used to indicate admin roles. Existence of a document indicates admin status.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure for TrustMart is designed to ensure security, scalability, and ease of debugging, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. \n\n1.  **Users:** User data is stored in `/users/{userId}`.  This provides path-based ownership, which is simple and secure.  User verification status is stored directly in the user document.\n\n2.  **Products:** Products are stored in `/products/{productId}`. The `sellerId` field within the product document establishes the relationship between a user and their products, enabling efficient querying of products by a specific seller.  To ensure authorization independence (and QAPs), the product document also includes a denormalized `sellerVerificationStatus` field copied from the seller's user document. This eliminates the need for `get()` calls in security rules when listing products based on seller verification status.\n\n3.  **Escrow Transactions:** Escrow transactions are stored in `/escrows/{escrowId}`. Each document contains the `buyerId`, `sellerId`, and `productId`. This allows direct access to escrow data without complex queries. The `status` field explicitly models the state of the escrow transaction.\n\n4.  **Chat Messages:** Chat messages are stored in `/chats/{chatId}/messages/{messageId}`. Each chat has a unique ID. The subcollection `messages` holds the individual messages.  To enable simple security rules, each `chat` document should include a `members` map (e.g., `{userId1: true, userId2: true}`).\n\n5.  **Reviews:** Reviews are stored in `/reviews/{reviewId}`. Each review contains `reviewerId` and `revieweeId`, facilitating easy retrieval of reviews for a specific user.  Aggregated review data can be denormalized to the user document (`rating` field) to display a user's average rating without requiring complex aggregations.\n\n6.  **Admin Roles:** Admin roles are managed using the `/roles_admin/{userId}` collection. The existence of a document in this collection grants admin privileges. This is Existence over Content DBAC.\n\n**Authorization Independence & Denormalization:** The denormalization of `sellerVerificationStatus` into the `products` collection is crucial. It allows security rules to efficiently filter products based on the seller's verification level without needing to perform costly and complex `get()` operations to retrieve the user's document.\n\n**QAPs (Rules are not Filters):**\nThe segregation of data into collections with homogeneous security postures, combined with denormalization, enables secure `list` operations.  For example, listing all products requires only checking the `sellerVerificationStatus` field, which is directly available in the product document. Products can be filtered by category because the category is stored directly in the `/products/{productId}` collection.\n"
+  }
+}
