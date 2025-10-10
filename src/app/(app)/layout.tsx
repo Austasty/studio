@@ -4,7 +4,7 @@ import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import Loading from '@/app/loading';
-import BottomNav from '@/components/bottom-nav';
+import Header from '@/components/header';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -22,8 +22,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-col min-h-screen">
-        <main className="flex-grow pb-16">{children}</main>
-        <BottomNav />
+        <Header />
+        <main className="flex-grow pt-14">{children}</main>
     </div>
   );
 }
