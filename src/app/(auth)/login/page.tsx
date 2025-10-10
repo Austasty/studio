@@ -63,7 +63,7 @@ export default function LoginPage() {
       }
       try {
         await createUserWithEmailAndPassword(auth, email, password);
-        // The useUser hook in the layout will redirect to /home
+        router.push('/home');
       } catch (error: any) {
         toast({
           variant: 'destructive',
@@ -74,7 +74,7 @@ export default function LoginPage() {
     } else {
       try {
         await signInWithEmailAndPassword(auth, email, password);
-        // The useUser hook in the layout will redirect to /home
+        router.push('/home');
       } catch (error: any) {
         toast({
           variant: 'destructive',
