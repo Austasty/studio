@@ -205,11 +205,7 @@ export default function ProfilePage() {
                   />
               </div>
 
-              <div className="flex justify-end gap-2">
-                 <Button variant="outline" onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Log Out
-                </Button>
+              <div className="flex flex-col items-end gap-2">
                 <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                   <DialogTrigger asChild>
                     <Button>
@@ -264,6 +260,10 @@ export default function ProfilePage() {
                     </Form>
                   </DialogContent>
                 </Dialog>
+                <Button variant="outline" onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Log Out
+                </Button>
               </div>
 
               <div className="mt-12 space-y-2">
@@ -325,5 +325,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
