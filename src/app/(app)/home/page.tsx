@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, doc, query, where, limit } from 'firebase/firestore';
+import { collection, doc, query, limit } from 'firebase/firestore';
 import Loading from '@/app/loading';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 
@@ -156,12 +156,11 @@ function WhoToFollow() {
     const { user } = useUser();
     const { toast } = useToast();
     
-    // Query to get a few users, excluding the current user.
+    // Query to get a few users.
     const usersQuery = useMemoFirebase(() => {
         if (!user) return null;
         return query(
-            collection(firestore, 'users'), 
-            where('uid', '!=', user.uid),
+            collection(firestore, 'users'),
             limit(10)
         );
     }, [firestore, user]);
@@ -197,7 +196,7 @@ function WhoToFollow() {
             <h2 className="text-lg font-semibold px-1">Who to Follow</h2>
             <ScrollArea className="w-full whitespace-nowrap">
                 <div className="flex space-x-4 pb-4">
-                    {users.map(u => (
+                    {users.filter(u => u.id !== user?.uid).map(u => (
                         <Card key={u.id} className="flex-shrink-0 w-36 text-center">
                             <CardContent className="p-4 flex flex-col items-center gap-2">
                                 <Avatar className="w-16 h-16">
@@ -249,3 +248,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    
