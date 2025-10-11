@@ -55,8 +55,8 @@ export default function ProfilePage() {
   const coverImageInputRef = useRef<HTMLInputElement>(null);
   const profileImageInputRef = useRef<HTMLInputElement>(null);
   
-  const [coverUrl, setCoverUrl] = useState('https://picsum.photos/seed/cover1/1200/400');
-  const [avatarUrl, setAvatarUrl] = useState(userProfile?.profilePicture || '');
+  const [coverUrl, setCoverUrl] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
 
   useEffect(() => {
       if (!user) return;
@@ -162,14 +162,15 @@ export default function ProfilePage() {
       <div className="container mx-auto max-w-2xl">
         <Card className="overflow-hidden -mt-4 sm:mt-0 rounded-none sm:rounded-xl sm:shadow-md">
           <CardContent className="p-0">
-            <div className="relative h-48 w-full">
-              <Image
-                src={coverUrl}
-                alt="Cover photo"
-                fill
-                className="object-cover"
-                data-ai-hint="abstract background"
-              />
+            <div className="relative h-48 w-full bg-muted">
+              {coverUrl && (
+                <Image
+                  src={coverUrl}
+                  alt="Cover photo"
+                  fill
+                  className="object-cover"
+                />
+              )}
               <div className="absolute bottom-4 right-4">
                   <Button variant="secondary" size="sm" onClick={() => coverImageInputRef.current?.click()}>
                       <Camera className="mr-2 h-4 w-4" />
@@ -327,3 +328,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
