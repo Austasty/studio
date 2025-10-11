@@ -64,14 +64,16 @@ export default function ProfilePage() {
       const fetchFollowCounts = async () => {
           setIsCountsLoading(true);
           try {
-              const followersRef = collection(firestore, `users/${user.uid}/followers`);
-              const followingRef = collection(firestore, `users/${user.uid}/following`);
+              if (user) {
+                const followersRef = collection(firestore, `users/${user.uid}/followers`);
+                const followingRef = collection(firestore, `users/${user.uid}/following`);
 
-              const followersSnap = await getCountFromServer(followersRef);
-              const followingSnap = await getCountFromServer(followingRef);
-              
-              setFollowerCount(followersSnap.data().count);
-              setFollowingCount(followingSnap.data().count);
+                const followersSnap = await getCountFromServer(followersRef);
+                const followingSnap = await getCountFromServer(followingRef);
+                
+                setFollowerCount(followersSnap.data().count);
+                setFollowingCount(followingSnap.data().count);
+              }
           } catch (error) {
               console.error("Failed to fetch follow counts:", error);
               toast({ variant: 'destructive', title: 'Error', description: 'Could not load follower counts.' });
@@ -133,10 +135,13 @@ export default function ProfilePage() {
       const imageUrl = URL.createObjectURL(file);
       if (imageType === 'cover') {
         setCoverUrl(imageUrl);
+        // Here you would typically upload the file to Firebase Storage and then update the user's profile with the URL
+        // For demonstration, we're just updating it locally.
         toast({ title: 'Cover photo updated locally.' });
       } else {
         setAvatarUrl(imageUrl);
         try {
+            // Similarly, you'd upload and get a URL. For now, we'll use a placeholder action.
             await updateDoc(userRef, { profilePicture: imageUrl });
             toast({ title: 'Profile picture updated.' });
         } catch (error: any) {
@@ -152,9 +157,9 @@ export default function ProfilePage() {
     return <Loading />;
   }
 
-  const displayName = userProfile?.name || user?.email || 'User';
+  const displayName = userProfile?.name || 'User';
   const displayBio = userProfile?.bio || 'No bio yet.';
-  const displayAvatar = userProfile?.profilePicture || avatarUrl;
+  const displayAvatar = avatarUrl || userProfile?.profilePicture;
   const currencySymbol = userProfile?.country === 'Nigeria' ? '₦' : userProfile?.country === 'United Kingdom' ? '£' : '$';
 
   return (
@@ -188,7 +193,7 @@ export default function ProfilePage() {
             <div className="p-4 relative">
               <div className="absolute -top-16 left-4 group">
                 <Avatar className="w-32 h-32 border-4 border-card">
-                  <AvatarImage src={displayAvatar} alt={displayName} />
+                  {displayAvatar && <AvatarImage src={displayAvatar} alt={displayName} />}
                   <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div 
@@ -328,5 +333,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    

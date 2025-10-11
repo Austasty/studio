@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
+import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc, updateDoc, increment, getCountFromServer } from 'firebase/firestore';
 import Loading from '@/app/loading';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -53,25 +53,32 @@ function ProductCard({ product }: { product: any }) {
         return;
     }
     
-    const followingRef = doc(firestore, `users/${user.uid}/following`, seller.id);
+    const currentUserFollowingRef = doc(firestore, `users/${user.uid}/following`, seller.id);
+    const targetUserFollowersRef = doc(firestore, `users/${seller.id}/followers`, user.uid);
+    const currentUserDocRef = doc(firestore, 'users', user.uid);
+    const sellerUserDocRef = doc(firestore, 'users', seller.id);
 
     try {
-        const docSnap = await getDoc(followingRef);
+        const docSnap = await getDoc(currentUserFollowingRef);
         if (docSnap.exists()) {
-            toast({ title: 'Already Following', description: `You are already following ${seller.name || seller.email}.` });
+            toast({ title: 'Already Following', description: `You are already following ${seller.name || 'this user'}.` });
         } else {
-            setDoc(followingRef, { followedAt: serverTimestamp() }).catch(error => {
-                 const contextualError = new FirestorePermissionError({
-                    operation: 'create',
-                    path: followingRef.path,
-                    requestResourceData: { followedAt: 'serverTimestamp' },
-                });
-                errorEmitter.emit('permission-error', contextualError);
-            });
-            toast({ title: 'Followed!', description: `You are now following ${seller.name || seller.email}.` });
+            await setDoc(currentUserFollowingRef, { followedAt: serverTimestamp() });
+            await setDoc(targetUserFollowersRef, { followedAt: serverTimestamp() });
+            
+            // Atomically increment counts
+            await updateDoc(currentUserDocRef, { following: increment(1) });
+            await updateDoc(sellerUserDocRef, { followers: increment(1) });
+
+            toast({ title: 'Followed!', description: `You are now following ${seller.name || 'this user'}.` });
         }
     } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Follow Failed', description: error.message });
+        const contextualError = new FirestorePermissionError({
+            operation: 'write',
+            path: currentUserFollowingRef.path,
+            requestResourceData: { followedAt: 'serverTimestamp' },
+        });
+        errorEmitter.emit('permission-error', contextualError);
     }
   }
 
@@ -106,11 +113,11 @@ function ProductCard({ product }: { product: any }) {
           <div className="flex items-center gap-3">
             <Avatar>
               <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
-              <AvatarFallback>{seller?.name?.charAt(0) || seller?.email?.charAt(0)}</AvatarFallback>
+              <AvatarFallback>{seller?.name?.charAt(0) || 'S'}</AvatarFallback>
             </Avatar>
             <div className="grid gap-0.5">
               <div className="flex items-center gap-1">
-                <p className="font-semibold">{seller?.name || seller?.email}</p>
+                <p className="font-semibold">{seller?.name || 'Seller'}</p>
                 {seller?.verificationStatus === 'Verified' && (
                   <BadgeCheck className="h-4 w-4 text-primary" />
                 )}
@@ -188,7 +195,7 @@ function ProductCard({ product }: { product: any }) {
 function WhoToFollow() {
     const firestore = useFirestore();
     const { user } = useAuth();
-    // Query users, but exclude the current user.
+    
     const usersQuery = useMemoFirebase(() => {
         if (!user) return null;
         return query(
@@ -228,9 +235,9 @@ function WhoToFollow() {
                             <CardContent className="p-4 flex flex-col items-center text-center">
                                 <Avatar className="w-16 h-16 mb-2">
                                     <AvatarImage src={u.profilePicture} alt={u.name} />
-                                    <AvatarFallback>{u.name?.charAt(0) || u.email?.charAt(0)}</AvatarFallback>
+                                    <AvatarFallback>{u.name?.charAt(0) || 'U'}</AvatarFallback>
                                 </Avatar>
-                                <p className="font-semibold text-sm truncate w-full">{u.name || u.email}</p>
+                                <p className="font-semibold text-sm truncate w-full">{u.name || 'User'}</p>
                                 <p className="text-xs text-muted-foreground truncate w-full">{u.country}</p>
                                 <Button size="sm" className="mt-3 w-full">Follow</Button>
                             </CardContent>
@@ -273,5 +280,4 @@ export default function HomePage() {
     </div>
   );
 }
-
     

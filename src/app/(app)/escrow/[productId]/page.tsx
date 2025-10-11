@@ -122,11 +122,11 @@ export default function EscrowPage() {
                 <div className="flex items-center gap-3 p-3 rounded-lg border bg-background">
                   <Avatar>
                     <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
-                    <AvatarFallback>{seller?.name?.charAt(0) || seller?.email?.charAt(0)}</AvatarFallback>
+                    <AvatarFallback>{seller?.name?.charAt(0) || 'S'}</AvatarFallback>
                   </Avatar>
                   <div className="grid gap-0.5">
                     <div className="flex items-center gap-1">
-                      <p className="font-semibold">{seller?.name || seller?.email}</p>
+                      <p className="font-semibold">{seller?.name || 'Seller'}</p>
                       {seller?.verificationStatus === 'Verified' && (
                         <BadgeCheck className="h-4 w-4 text-primary" />
                       )}
