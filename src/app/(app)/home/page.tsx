@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -278,7 +277,7 @@ function WhoToFollow() {
 
 export default function HomePage() {
   const firestore = useFirestore();
-  const productsQuery = useMemoFirebase(() => collection(firestore, 'products'), [firestore]);
+  const productsQuery = useMemoFirebase(() => query(collection(firestore, 'products'), limit(20)), [firestore]);
   const { data: products, isLoading } = useCollection(productsQuery);
 
   if (isLoading) {
