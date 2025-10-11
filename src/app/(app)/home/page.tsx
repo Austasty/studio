@@ -5,18 +5,21 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2, UserPlus } from 'lucide-react';
+import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2, UserPlus, Star } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc, updateDoc, increment, getCountFromServer } from 'firebase/firestore';
+import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc, updateDoc, increment, getCountFromServer, addDoc, runTransaction, writeBatch } from 'firebase/firestore';
 import Loading from '@/app/loading';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 
 const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
     <Button variant="ghost" size="icon" className="rounded-full" {...props}>
@@ -24,6 +27,135 @@ const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
         {children}
     </Button>
 )
+
+function ReviewDialog({ seller, sellerId, trigger }: { seller: any, sellerId: string, trigger: React.ReactNode }) {
+    const { toast } = useToast();
+    const firestore = useFirestore();
+    const { user: currentUser, isUserLoading } = useUser();
+    const [rating, setRating] = useState(0);
+    const [comment, setComment] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
+
+    const handleSubmitReview = async () => {
+        if (!currentUser || !seller) {
+            toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to leave a review.' });
+            return;
+        }
+        if (rating === 0) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Please select a star rating.' });
+            return;
+        }
+        if (comment.trim() === '') {
+            toast({ variant: 'destructive', title: 'Error', description: 'Please leave a comment.' });
+            return;
+        }
+        if (currentUser.uid === sellerId) {
+             toast({ variant: 'destructive', title: 'Error', description: 'You cannot review yourself.' });
+            return;
+        }
+
+        setIsSubmitting(true);
+
+        const reviewsRef = collection(firestore, 'reviews');
+        const sellerRef = doc(firestore, 'users', sellerId);
+
+        try {
+            // Use a transaction to update review and user rating atomically
+            await runTransaction(firestore, async (transaction) => {
+                const sellerDoc = await transaction.get(sellerRef);
+                if (!sellerDoc.exists()) {
+                    throw "Seller document does not exist!";
+                }
+
+                const oldRating = sellerDoc.data().rating || 0;
+                const oldReviewsCount = sellerDoc.data().reviews || 0;
+
+                const newReviewsCount = oldReviewsCount + 1;
+                const newRating = (oldRating * oldReviewsCount + rating) / newReviewsCount;
+                
+                transaction.update(sellerRef, { 
+                    rating: newRating,
+                    reviews: newReviewsCount
+                });
+
+                const newReviewRef = doc(reviewsRef);
+                transaction.set(newReviewRef, {
+                    revieweeId: sellerId,
+                    reviewerId: currentUser.uid,
+                    reviewerName: currentUser.displayName || 'Anonymous',
+                    reviewerProfilePicture: currentUser.photoURL || '',
+                    rating,
+                    comment,
+                    timestamp: serverTimestamp(),
+                });
+            });
+
+            toast({
+                title: 'Review Submitted!',
+                description: `Thank you for your feedback on ${seller.name}.`,
+            });
+            setIsOpen(false);
+            setRating(0);
+            setComment('');
+
+        } catch (error: any) {
+             const contextualError = new FirestorePermissionError({
+                operation: 'create',
+                path: reviewsRef.path,
+                requestResourceData: { rating, comment },
+            });
+            errorEmitter.emit('permission-error', contextualError);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{trigger}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Leave a review for {seller?.name || 'this seller'}</DialogTitle>
+                </DialogHeader>
+                <div className="py-4 space-y-4">
+                    <div className="space-y-2">
+                        <Label>Rating</Label>
+                        <div className="flex items-center gap-1">
+                            {[...Array(5)].map((_, index) => (
+                                <Star
+                                    key={index}
+                                    className={`w-8 h-8 cursor-pointer transition-colors ${index < rating ? 'text-amber-400 fill-amber-400' : 'text-gray-300 hover:text-amber-300'}`}
+                                    onClick={() => setRating(index + 1)}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="comment">Comment</Label>
+                        <Textarea 
+                            id="comment" 
+                            placeholder="Share your experience with this seller..."
+                            value={comment}
+                            onChange={(e) => setComment(e.target.value)}
+                            rows={4}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button variant="outline" disabled={isSubmitting}>Cancel</Button>
+                    </DialogClose>
+                    <Button onClick={handleSubmitReview} disabled={isSubmitting}>
+                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Submit Review
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 
 function ProductCard({ product }: { product: any }) {
   const { toast } = useToast();
@@ -55,20 +187,23 @@ function ProductCard({ product }: { product: any }) {
     
     const currentUserFollowingRef = doc(firestore, `users/${user.uid}/following`, seller.id);
     const targetUserFollowersRef = doc(firestore, `users/${seller.id}/followers`, user.uid);
-    const currentUserDocRef = doc(firestore, 'users', user.uid);
-    const sellerUserDocRef = doc(firestore, 'users', seller.id);
+    
+    const batch = writeBatch(firestore);
 
     try {
         const docSnap = await getDoc(currentUserFollowingRef);
         if (docSnap.exists()) {
             toast({ title: 'Already Following', description: `You are already following ${seller.name || 'this user'}.` });
         } else {
-            await setDoc(currentUserFollowingRef, { followedAt: serverTimestamp() });
-            await setDoc(targetUserFollowersRef, { followedAt: serverTimestamp() });
+            batch.set(currentUserFollowingRef, { followedAt: serverTimestamp() });
+            batch.set(targetUserFollowersRef, { followedAt: serverTimestamp() });
             
-            // Atomically increment counts
-            await updateDoc(currentUserDocRef, { following: increment(1) });
-            await updateDoc(sellerUserDocRef, { followers: increment(1) });
+            const currentUserDocRef = doc(firestore, 'users', user.uid);
+            const sellerUserDocRef = doc(firestore, 'users', seller.id);
+            batch.update(currentUserDocRef, { following: increment(1) });
+            batch.update(sellerUserDocRef, { followers: increment(1) });
+
+            await batch.commit();
 
             toast({ title: 'Followed!', description: `You are now following ${seller.name || 'this user'}.` });
         }
@@ -182,9 +317,11 @@ function ProductCard({ product }: { product: any }) {
        </div>
       <CardFooter className="p-2">
         <div className="flex w-full gap-2">
-          <Button variant="secondary" className="flex-1" onClick={handleFeatureComingSoon}>
-            Message Seller
-          </Button>
+          <ReviewDialog 
+            seller={seller}
+            sellerId={product.sellerId}
+            trigger={<Button variant="secondary" className="flex-1">Leave a Review</Button>}
+          />
           <Button className="flex-1" onClick={() => handleBuyNow(product.id)}>Buy Now (Escrow)</Button>
         </div>
       </CardFooter>
@@ -280,4 +417,5 @@ export default function HomePage() {
     </div>
   );
 }
+
     

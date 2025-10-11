@@ -21,6 +21,7 @@ import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { collection, doc, query, where, updateDoc, getCountFromServer } from 'firebase/firestore';
 import Loading from '@/app/loading';
+import ReviewCard, { type Review } from '@/components/review-card';
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }).optional(),
@@ -49,6 +50,12 @@ export default function ProfilePage() {
   }, [user, firestore]);
   const { data: products, isLoading: areProductsLoading } = useCollection(userProductsQuery);
 
+  const userReviewsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'reviews'), where('revieweeId', '==', user.uid));
+  }, [user, firestore]);
+  const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(userReviewsQuery);
+
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -60,19 +67,22 @@ export default function ProfilePage() {
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      name: '',
+      bio: ''
+    }
   });
 
   useEffect(() => {
     if (userProfile) {
       form.reset({
-        name: userProfile.name || user?.displayName || '',
+        name: userProfile.name || '',
         bio: userProfile.bio || '',
       });
       setAvatarUrl(userProfile.profilePicture || '');
-      // Assuming you might add a cover photo URL to userProfile in the future
-      // setCoverUrl(userProfile.coverPicture || '');
+      setCoverUrl(userProfile.coverPicture || '');
     }
-  }, [userProfile, user, form]);
+  }, [userProfile, form]);
   
   useEffect(() => {
       if (!user) return;
@@ -122,7 +132,7 @@ export default function ProfilePage() {
 
         await updateDoc(userRef, updateData);
         
-        form.reset(data); // Reset the form with the new values
+        form.reset(data);
 
         toast({
             title: 'Profile Updated',
@@ -139,26 +149,30 @@ export default function ProfilePage() {
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>, imageType: 'cover' | 'profile') => {
     const file = e.target.files?.[0];
     if (file && userRef) {
-      const imageUrl = URL.createObjectURL(file);
+      setIsSubmitting(true);
+      const imageUrl = `https://picsum.photos/seed/${userRef.id}${imageType}/1200/400`; // Placeholder
       if (imageType === 'cover') {
-        setCoverUrl(imageUrl);
-        // Here you would typically upload the file to Firebase Storage and then update the user's profile with the URL
-        // For demonstration, we're just updating it locally.
-        toast({ title: 'Cover photo updated locally.' });
-      } else {
-        setAvatarUrl(imageUrl);
         try {
-            // Similarly, you'd upload and get a URL. For now, we'll use a placeholder action.
+            await updateDoc(userRef, { coverPicture: imageUrl });
+            setCoverUrl(imageUrl);
+            toast({ title: 'Cover photo updated.' });
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+        }
+      } else {
+        try {
             await updateDoc(userRef, { profilePicture: imageUrl });
+            setAvatarUrl(imageUrl);
             toast({ title: 'Profile picture updated.' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
         }
       }
+      setIsSubmitting(false);
     }
   };
 
-  const isLoading = isUserLoading || isProfileLoading || areProductsLoading || isCountsLoading;
+  const isLoading = isUserLoading || isProfileLoading || areProductsLoading || isCountsLoading || areReviewsLoading;
 
   if (isLoading) {
     return <Loading />;
@@ -184,7 +198,7 @@ export default function ProfilePage() {
                 />
               )}
               <div className="absolute bottom-4 right-4">
-                  <Button variant="secondary" size="sm" onClick={() => coverImageInputRef.current?.click()}>
+                  <Button variant="secondary" size="sm" onClick={() => coverImageInputRef.current?.click()} disabled={isSubmitting}>
                       <Camera className="mr-2 h-4 w-4" />
                       Edit cover
                   </Button>
@@ -194,6 +208,7 @@ export default function ProfilePage() {
                     onChange={(e) => handleImageChange(e, 'cover')}
                     className="hidden"
                     accept="image/*"
+                    disabled={isSubmitting}
                   />
               </div>
             </div>
@@ -205,9 +220,9 @@ export default function ProfilePage() {
                 </Avatar>
                 <div 
                   className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                  onClick={() => profileImageInputRef.current?.click()}
+                  onClick={() => !isSubmitting && profileImageInputRef.current?.click()}
                 >
-                  <Camera className="h-8 w-8 text-white" />
+                  {!isSubmitting && <Camera className="h-8 w-8 text-white" />}
                 </div>
                  <input
                     type="file"
@@ -215,6 +230,7 @@ export default function ProfilePage() {
                     onChange={(e) => handleImageChange(e, 'profile')}
                     className="hidden"
                     accept="image/*"
+                    disabled={isSubmitting}
                   />
               </div>
 
@@ -283,10 +299,10 @@ export default function ProfilePage() {
 
                 <p className="text-muted-foreground">{displayBio}</p>
 
-                <div className="flex items-center gap-4 text-sm text-muted-foreground pt-2">
+                <div className="flex items-center flex-wrap gap-4 text-sm text-muted-foreground pt-2">
                     <div className='flex items-center gap-1'>
                         <Star className='w-4 h-4 text-amber-400 fill-amber-400' />
-                        <span className='font-semibold text-foreground'>{userProfile?.rating || 0}</span>
+                        <span className='font-semibold text-foreground'>{userProfile?.rating?.toFixed(1) || 0}</span>
                         ({userProfile?.reviews || 0} reviews)
                     </div>
                     <div className='flex items-center gap-1'>
@@ -325,10 +341,18 @@ export default function ProfilePage() {
                 )}
               </TabsContent>
               <TabsContent value="reviews" className='p-4 bg-secondary/50'>
-                <p className="text-center text-muted-foreground">No reviews yet.</p>
+                {reviews && reviews.length > 0 ? (
+                    <div className="space-y-4">
+                        {reviews.map(review => (
+                            <ReviewCard key={review.id} review={review} />
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-center text-muted-foreground py-8">No reviews yet.</p>
+                )}
               </TabsContent>
             </Tabs>
-            <div className="p-4">
+            <div className="p-4 border-t">
               <Button variant="outline" onClick={handleLogout} className="w-full">
                 <LogOut className="mr-2 h-4 w-4" />
                 Log Out
