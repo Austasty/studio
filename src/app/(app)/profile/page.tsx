@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2 } from 'lucide-react';
+import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2, Users } from 'lucide-react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useAuth, useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { collection, doc, query, where, updateDoc } from 'firebase/firestore';
+import { collection, doc, query, where, updateDoc, getCountFromServer } from 'firebase/firestore';
 import Loading from '@/app/loading';
 
 const profileFormSchema = z.object({
@@ -38,6 +38,10 @@ export default function ProfilePage() {
 
   const userRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc(userRef);
+  
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+  const [isCountsLoading, setIsCountsLoading] = useState(true);
 
   const userProductsQuery = useMemoFirebase(() => {
     if (!user) return null;
@@ -53,6 +57,31 @@ export default function ProfilePage() {
   
   const [coverUrl, setCoverUrl] = useState('https://picsum.photos/seed/cover1/1200/400');
   const [avatarUrl, setAvatarUrl] = useState(userProfile?.profilePicture || 'https://picsum.photos/seed/1/128/128');
+
+  useEffect(() => {
+      if (!user) return;
+      
+      const fetchFollowCounts = async () => {
+          setIsCountsLoading(true);
+          try {
+              const followersRef = collection(firestore, `users/${user.uid}/followers`);
+              const followingRef = collection(firestore, `users/${user.uid}/following`);
+
+              const followersSnap = await getCountFromServer(followersRef);
+              const followingSnap = await getCountFromServer(followingRef);
+              
+              setFollowerCount(followersSnap.data().count);
+              setFollowingCount(followingSnap.data().count);
+          } catch (error) {
+              console.error("Failed to fetch follow counts:", error);
+              toast({ variant: 'destructive', title: 'Error', description: 'Could not load follower counts.' });
+          } finally {
+              setIsCountsLoading(false);
+          }
+      };
+      
+      fetchFollowCounts();
+  }, [user, firestore, toast]);
 
 
   const form = useForm<ProfileFormValues>({
@@ -98,30 +127,16 @@ export default function ProfilePage() {
     }
   };
 
-  const handleFeatureComingSoon = () => {
-    toast({
-      title: 'Feature Coming Soon',
-      description: 'This functionality is under development.',
-    });
-  };
-
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>, imageType: 'cover' | 'profile') => {
     const file = e.target.files?.[0];
     if (file && userRef) {
       const imageUrl = URL.createObjectURL(file);
       if (imageType === 'cover') {
         setCoverUrl(imageUrl);
-        // Here you would upload to Firebase Storage and then update the user doc
-        // For now, we'll just update the state
-        // await updateDoc(userRef, { coverPicture: 'new_storage_url' });
         toast({ title: 'Cover photo updated locally.' });
       } else {
         setAvatarUrl(imageUrl);
-        // Here you would upload to Firebase Storage and then update the user doc
         try {
-            // This is a placeholder for file upload logic.
-            // In a real app, you'd upload the file to Firebase Storage and get a URL.
-            // For now, we'll just update the state and the doc with the temp URL.
             await updateDoc(userRef, { profilePicture: imageUrl });
             toast({ title: 'Profile picture updated.' });
         } catch (error: any) {
@@ -131,7 +146,7 @@ export default function ProfilePage() {
     }
   };
 
-  const isLoading = isUserLoading || isProfileLoading || areProductsLoading;
+  const isLoading = isUserLoading || isProfileLoading || areProductsLoading || isCountsLoading;
 
   if (isLoading) {
     return <Loading />;
@@ -265,6 +280,15 @@ export default function ProfilePage() {
                         <span className='font-semibold text-foreground'>{userProfile?.rating || 0}</span>
                         ({userProfile?.reviews || 0} reviews)
                     </div>
+                    <div className='flex items-center gap-1'>
+                        <Users className='w-4 h-4' />
+                        <span className='font-semibold text-foreground'>{followerCount}</span>
+                        followers
+                    </div>
+                    <div className='flex items-center gap-1'>
+                         <span className='font-semibold text-foreground'>{followingCount}</span>
+                        following
+                    </div>
                 </div>
               </div>
             </div>
@@ -301,3 +325,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    

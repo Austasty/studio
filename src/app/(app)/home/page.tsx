@@ -5,15 +5,18 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2 } from 'lucide-react';
+import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2, UserPlus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 import Loading from '@/app/loading';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
     <Button variant="ghost" size="icon" className="rounded-full" {...props}>
@@ -26,6 +29,7 @@ function ProductCard({ product }: { product: any }) {
   const { toast } = useToast();
   const router = useRouter();
   const firestore = useFirestore();
+  const { user } = useAuth();
   const [liked, setLiked] = useState<string | null>(null);
 
   const sellerRef = useMemoFirebase(() => doc(firestore, 'users', product.sellerId), [firestore, product.sellerId]);
@@ -40,6 +44,35 @@ function ProductCard({ product }: { product: any }) {
   
   const handleBuyNow = (productId: string) => {
     router.push(`/escrow/${productId}`);
+  }
+
+  const handleFollow = async () => {
+    if (!user || !seller) return;
+    if (user.uid === seller.id) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You cannot follow yourself.' });
+        return;
+    }
+    
+    const followingRef = doc(firestore, `users/${user.uid}/following`, seller.id);
+
+    try {
+        const docSnap = await getDoc(followingRef);
+        if (docSnap.exists()) {
+            toast({ title: 'Already Following', description: `You are already following ${seller.name || seller.email}.` });
+        } else {
+            setDoc(followingRef, { followedAt: serverTimestamp() }).catch(error => {
+                 const contextualError = new FirestorePermissionError({
+                    operation: 'create',
+                    path: followingRef.path,
+                    requestResourceData: { followedAt: 'serverTimestamp' },
+                });
+                errorEmitter.emit('permission-error', contextualError);
+            });
+            toast({ title: 'Followed!', description: `You are now following ${seller.name || seller.email}.` });
+        }
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Follow Failed', description: error.message });
+    }
   }
 
   if (isSellerLoading) {
@@ -85,6 +118,12 @@ function ProductCard({ product }: { product: any }) {
               <p className="text-xs text-muted-foreground">{product.state}, {product.country}</p>
             </div>
           </div>
+           {user && user.uid !== seller?.id && (
+              <Button variant="outline" size="sm" onClick={handleFollow}>
+                <UserPlus className="mr-2 h-4 w-4" />
+                Follow
+              </Button>
+            )}
         </div>
       </CardHeader>
       <CardContent className="p-0">
@@ -146,6 +185,64 @@ function ProductCard({ product }: { product: any }) {
   );
 }
 
+function WhoToFollow() {
+    const firestore = useFirestore();
+    const { user } = useAuth();
+    // Query users, but exclude the current user.
+    const usersQuery = useMemoFirebase(() => {
+        if (!user) return null;
+        return query(
+          collection(firestore, 'users'), 
+          limit(10)
+        );
+    }, [firestore, user]);
+
+    const { data: users, isLoading } = useCollection(usersQuery);
+
+    const filteredUsers = users?.filter(u => u.id !== user?.uid);
+
+    if (isLoading) {
+        return (
+            <div className="space-y-2">
+                 <div className="h-5 w-32 bg-muted rounded animate-pulse"></div>
+                 <div className="flex space-x-4">
+                    {[...Array(5)].map((_, i) => (
+                        <div key={i} className="min-w-[140px] h-[160px] bg-muted rounded-lg animate-pulse"></div>
+                    ))}
+                 </div>
+            </div>
+        )
+    }
+
+    if (!filteredUsers || filteredUsers.length === 0) {
+        return null; // Don't render the component if there's no one to suggest
+    }
+
+    return (
+        <div className="space-y-3">
+            <h2 className="text-lg font-semibold">Who to Follow</h2>
+             <ScrollArea className="w-full whitespace-nowrap">
+                <div className="flex space-x-4 pb-4">
+                    {filteredUsers.map(u => (
+                        <Card key={u.id} className="min-w-[140px]">
+                            <CardContent className="p-4 flex flex-col items-center text-center">
+                                <Avatar className="w-16 h-16 mb-2">
+                                    <AvatarImage src={u.profilePicture} alt={u.name} />
+                                    <AvatarFallback>{u.name?.charAt(0) || u.email?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <p className="font-semibold text-sm truncate w-full">{u.name || u.email}</p>
+                                <p className="text-xs text-muted-foreground truncate w-full">{u.country}</p>
+                                <Button size="sm" className="mt-3 w-full">Follow</Button>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+                <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+        </div>
+    )
+}
+
 export default function HomePage() {
   const firestore = useFirestore();
   const productsQuery = useMemoFirebase(() => collection(firestore, 'products'), [firestore]);
@@ -159,6 +256,7 @@ export default function HomePage() {
     <div className="bg-secondary/50 min-h-screen">
       <div className="container mx-auto max-w-2xl py-4">
         <div className="space-y-4">
+          <WhoToFollow />
           {products && products.length > 0 ? (
             products.map((product) => (
               <ProductCard key={product.id} product={product} />
@@ -175,3 +273,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    
