@@ -64,6 +64,14 @@ export default function PostPage() {
 
   const form = useForm<PostFormValues>({
     resolver: zodResolver(postFormSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      price: 0,
+      state: '',
+      localGovernment: '',
+      category: '',
+    },
   });
   
   const selectedState = form.watch('state');
@@ -110,8 +118,6 @@ export default function PostPage() {
 
     setIsSubmitting(true);
 
-    // In a real app, you would upload images to a service like Firebase Storage
-    // and get the download URLs. For this prototype, we'll use the local object URLs.
     const imageUrls = imagePreviews;
 
     const productData = {
@@ -314,5 +320,3 @@ export default function PostPage() {
     </div>
   );
 }
-
-    
