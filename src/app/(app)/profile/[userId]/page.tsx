@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2, Users } from 'lucide-react';
+import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2, Users, MoreVertical, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -17,10 +19,11 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useAuth, useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useDoc, useFirestore, useUser, useMemoFirebase, useStorage } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useParams, useRouter } from 'next/navigation';
-import { collection, doc, query, where, updateDoc, getCountFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, where, updateDoc, getCountFromServer, runTransaction, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { ref, deleteObject } from 'firebase/storage';
 import Loading from '@/app/loading';
 import ReviewCard, { type Review } from '@/components/review-card';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -158,6 +161,89 @@ function ReviewDialog({ sellerId, sellerName, currentUserId, currentUser, trigge
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    );
+}
+
+function ProductPostCard({ product, isOwner }: { product: any, isOwner: boolean }) {
+    const router = useRouter();
+    const firestore = useFirestore();
+    const storage = useStorage();
+    const { toast } = useToast();
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+
+    const currencySymbol = product?.country === 'Nigeria' ? '₦' : product?.country === 'United Kingdom' ? '£' : '$';
+
+    const handleDelete = async () => {
+        if (!isOwner) return;
+
+        setIsDeleting(true);
+        try {
+            const imageDeletePromises = product.imageUrls.map((url: string) => {
+                const imageRef = ref(storage, url);
+                return deleteObject(imageRef);
+            });
+            await Promise.all(imageDeletePromises);
+
+            await deleteDoc(doc(firestore, 'products', product.id));
+
+            toast({ title: 'Success', description: 'Product has been deleted.' });
+            setIsDeleteDialogOpen(false);
+        } catch (error) {
+            console.error("Error deleting product:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete product.' });
+            setIsDeleting(false);
+        }
+    };
+
+    return (
+        <>
+            <Card className="relative group">
+                {isOwner && (
+                    <div className="absolute top-2 right-2 z-10">
+                         <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="secondary" size="icon" className="h-8 w-8">
+                                    <MoreVertical className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => router.push(`/post?edit=${product.id}`)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setIsDeleteDialogOpen(true)} className="text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                )}
+                <Image src={product.imageUrls[0]} alt={product.title} width={400} height={300} className='aspect-[4/3] object-cover rounded-t-lg' data-ai-hint="product image" />
+                <div className='p-2'>
+                    <p className='font-semibold truncate'>{product.title}</p>
+                    <p className='text-sm text-primary font-bold'>{currencySymbol}{product.price.toFixed(2)}</p>
+                </div>
+            </Card>
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete your product and remove its images from our servers.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                            {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     );
 }
 
@@ -327,7 +413,6 @@ export default function ProfilePage() {
   const displayName = userProfile?.name || 'User';
   const displayBio = userProfile?.bio || 'No bio yet.';
   const displayAvatar = avatarUrl;
-  const currencySymbol = userProfile?.country === 'Nigeria' ? '₦' : userProfile?.country === 'United Kingdom' ? '£' : '$';
 
   return (
     <div className="bg-secondary/50 min-h-full">
@@ -494,13 +579,7 @@ export default function ProfilePage() {
                 {products && products.length > 0 ? (
                     <div className="grid grid-cols-2 gap-4">
                         {products.map(product => (
-                            <Card key={product.id}>
-                                <Image src={product.imageUrls[0]} alt={product.title} width={400} height={300} className='aspect-[4/3] object-cover rounded-t-lg' data-ai-hint="product image" />
-                                <div className='p-2'>
-                                    <p className='font-semibold truncate'>{product.title}</p>
-                                    <p className='text-sm text-primary font-bold'>{currencySymbol}{product.price.toFixed(2)}</p>
-                                </div>
-                            </Card>
+                            <ProductPostCard key={product.id} product={product} isOwner={isOwnProfile} />
                         ))}
                     </div>
                 ) : (
@@ -533,3 +612,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    

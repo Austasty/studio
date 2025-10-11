@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,14 +13,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useAuth, useDoc, useFirestore, useMemoFirebase, useStorage } from '@/firebase';
-import { addDoc, collection, doc, serverTimestamp } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { getDownloadURL, ref, uploadBytes, deleteObject } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import Loading from '@/app/loading';
 
 const countries = [
     { name: 'United States', code: 'US', currency: '$', states: [
@@ -55,13 +56,21 @@ const categories = ["Phones", "Laptops", "Fashion", "Furniture", "Cars", "Books"
 
 export default function PostPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editProductId = searchParams.get('edit');
+
   const auth = useAuth();
   const firestore = useFirestore();
   const storage = useStorage();
   const { toast } = useToast();
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
+  const [imagesToDelete, setImagesToDelete] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const productRef = useMemoFirebase(() => editProductId ? doc(firestore, 'products', editProductId) : null, [editProductId, firestore]);
+  const { data: productToEdit, isLoading: isProductLoading } = useDoc(productRef);
 
   const userRef = useMemoFirebase(() => auth.currentUser ? doc(firestore, 'users', auth.currentUser.uid) : null, [auth.currentUser, firestore]);
   const { data: userProfile } = useDoc(userRef);
@@ -77,6 +86,20 @@ export default function PostPage() {
       category: '',
     },
   });
+
+  useEffect(() => {
+    if (productToEdit) {
+      form.reset({
+        title: productToEdit.title,
+        description: productToEdit.description,
+        price: productToEdit.price,
+        state: productToEdit.state,
+        localGovernment: productToEdit.localGovernment,
+        category: productToEdit.category,
+      });
+      setExistingImageUrls(productToEdit.imageUrls);
+    }
+  }, [productToEdit, form]);
   
   const selectedState = form.watch('state');
 
@@ -95,42 +118,59 @@ export default function PostPage() {
   }, [userProfile]);
 
   useEffect(() => {
-    form.setValue('localGovernment', '');
-  }, [selectedState, form]);
+     if (form.getValues('state') !== productToEdit?.state) {
+        form.setValue('localGovernment', '');
+     }
+  }, [selectedState, form, productToEdit]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      const currentFiles = [...imageFiles, ...files].slice(0, 5);
-      setImageFiles(currentFiles);
-      
-      const previews = currentFiles.map(file => URL.createObjectURL(file));
-      setImagePreviews(previews);
+      const totalImages = imagePreviews.length + existingImageUrls.length + files.length;
+      if (totalImages > 5) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You can upload a maximum of 5 images.' });
+        return;
+      }
+      setImageFiles(prev => [...prev, ...files]);
+      const newPreviews = files.map(file => URL.createObjectURL(file));
+      setImagePreviews(prev => [...prev, ...newPreviews]);
     }
   };
 
-  const removeImage = (index: number) => {
+  const removeNewImage = (index: number) => {
     setImageFiles(prev => prev.filter((_, i) => i !== index));
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
   
+  const removeExistingImage = (index: number) => {
+    const urlToDelete = existingImageUrls[index];
+    setImagesToDelete(prev => [...prev, urlToDelete]);
+    setExistingImageUrls(prev => prev.filter((_, i) => i !== index));
+  };
+
   const uploadImages = async (files: File[]): Promise<string[]> => {
     const uploadPromises = files.map(async (file) => {
       const storageRef = ref(storage, `products/${uuidv4()}-${file.name}`);
       await uploadBytes(storageRef, file);
       return getDownloadURL(storageRef);
     });
-
     return Promise.all(uploadPromises);
   };
-
+  
+  const deleteImages = async (urls: string[]) => {
+    const deletePromises = urls.map(url => {
+        const imageRef = ref(storage, url);
+        return deleteObject(imageRef);
+    });
+    await Promise.all(deletePromises);
+  };
 
   const onSubmit = async (data: PostFormValues) => {
     if (!auth.currentUser || !userProfile) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to post.' });
       return;
     }
-    if (imageFiles.length === 0) {
+    if (imageFiles.length === 0 && existingImageUrls.length === 0) {
         toast({ variant: 'destructive', title: 'Error', description: 'Please upload at least one image.' });
         return;
     }
@@ -138,35 +178,50 @@ export default function PostPage() {
     setIsSubmitting(true);
 
     try {
-        const imageUrls = await uploadImages(imageFiles);
+        let finalImageUrls = [...existingImageUrls];
 
-        const productData = {
-          ...data,
-          country: userProfile.country,
-          sellerId: auth.currentUser.uid,
-          imageUrls: imageUrls,
-          createdAt: serverTimestamp(),
-        };
+        if (imagesToDelete.length > 0) {
+            await deleteImages(imagesToDelete);
+        }
 
-        const productsCollectionRef = collection(firestore, 'products');
-        await addDoc(productsCollectionRef, productData);
+        if (imageFiles.length > 0) {
+            const newImageUrls = await uploadImages(imageFiles);
+            finalImageUrls.push(...newImageUrls);
+        }
+
+        if (editProductId && productRef) {
+             const productData = {
+              ...data,
+              imageUrls: finalImageUrls,
+              updatedAt: serverTimestamp(),
+            };
+            await updateDoc(productRef, productData);
+            toast({ title: 'Post Updated!', description: 'Your item has been successfully updated.' });
+        } else {
+            const productData = {
+              ...data,
+              country: userProfile.country,
+              sellerId: auth.currentUser.uid,
+              imageUrls: finalImageUrls,
+              createdAt: serverTimestamp(),
+            };
+            const productsCollectionRef = collection(firestore, 'products');
+            await addDoc(productsCollectionRef, productData);
+            toast({ title: 'Post Created!', description: 'Your item has been successfully listed for sale.' });
+        }
         
-        toast({
-            title: 'Post Created!',
-            description: 'Your item has been successfully listed for sale.',
-        });
         router.push('/home');
 
     } catch (error) {
-        console.error("Error creating post:", error);
+        console.error("Error creating/updating post:", error);
         toast({
             variant: 'destructive',
-            title: 'Upload Failed',
-            description: 'Could not upload images or create post. Please try again.',
+            title: editProductId ? 'Update Failed' : 'Upload Failed',
+            description: `Could not ${editProductId ? 'update' : 'create'} post. Please try again.`,
         });
         const contextualError = new FirestorePermissionError({
-            operation: 'create',
-            path: collection(firestore, 'products').path,
+            operation: editProductId ? 'update' : 'create',
+            path: editProductId && productRef ? productRef.path : collection(firestore, 'products').path,
             requestResourceData: data,
         });
         errorEmitter.emit('permission-error', contextualError);
@@ -174,6 +229,14 @@ export default function PostPage() {
         setIsSubmitting(false);
     }
   };
+  
+  if (isProductLoading) {
+    return <Loading />;
+  }
+  
+  if (editProductId && !productToEdit) {
+    return <div className="text-center py-10">Product not found or you do not have permission to edit it.</div>;
+  }
 
   return (
     <div className="bg-secondary/50 min-h-screen">
@@ -182,12 +245,26 @@ export default function PostPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
               <CardHeader>
-                <CardTitle>Create a New Post</CardTitle>
+                <CardTitle>{editProductId ? 'Edit Your Post' : 'Create a New Post'}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
                   <FormLabel>Photos (up to 5)</FormLabel>
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                    {existingImageUrls.map((src, index) => (
+                      <div key={index} className="relative aspect-square">
+                        <Image src={src} alt={`Existing Photo ${index + 1}`} fill className="rounded-md object-cover" />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                          onClick={() => removeExistingImage(index)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
                     {imagePreviews.map((src, index) => (
                       <div key={index} className="relative aspect-square">
                         <Image src={src} alt={`Preview ${index + 1}`} fill className="rounded-md object-cover" />
@@ -196,13 +273,13 @@ export default function PostPage() {
                           variant="destructive"
                           size="icon"
                           className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
-                          onClick={() => removeImage(index)}
+                          onClick={() => removeNewImage(index)}
                         >
                           <X className="h-4 w-4" />
                         </Button>
                       </div>
                     ))}
-                    {imagePreviews.length < 5 && (
+                    {(existingImageUrls.length + imagePreviews.length) < 5 && (
                       <label className="flex flex-col items-center justify-center w-full aspect-square border-2 border-dashed rounded-md cursor-pointer hover:bg-accent">
                         <div className="flex flex-col items-center justify-center pt-5 pb-6">
                           <Upload className="w-8 h-8 mb-2 text-muted-foreground" />
@@ -234,7 +311,7 @@ export default function PostPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Category</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
+                      <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select a category" />
@@ -317,7 +394,7 @@ export default function PostPage() {
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select Local Govt." />
-                                            </SelectTrigger>
+                                            </Trigger>
                                         </FormControl>
                                         <SelectContent>
                                             {localGovernments.map(lg => <SelectItem key={lg} value={lg}>{lg}</SelectItem>)}
@@ -335,7 +412,7 @@ export default function PostPage() {
               <CardFooter>
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isSubmitting ? 'Posting...' : 'Post Item'}
+                  {isSubmitting ? (editProductId ? 'Saving...' : 'Posting...') : (editProductId ? 'Save Changes' : 'Post Item')}
                 </Button>
               </CardFooter>
             </form>
@@ -345,3 +422,5 @@ export default function PostPage() {
     </div>
   );
 }
+
+    
