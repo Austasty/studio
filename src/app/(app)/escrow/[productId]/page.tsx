@@ -12,6 +12,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { BadgeCheck, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Loading from '@/app/loading';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function EscrowPage() {
   const { productId } = useParams();
@@ -39,32 +41,35 @@ export default function EscrowPage() {
     
     setIsSubmitting(true);
 
-    try {
-      await addDoc(collection(firestore, 'escrows'), {
-        buyerId: user.uid,
-        sellerId: product.sellerId,
-        productId: product.id,
-        amount: product.price,
-        status: 'Payment Held',
-        createdAt: serverTimestamp(),
-      });
+    const escrowData = {
+      buyerId: user.uid,
+      sellerId: product.sellerId,
+      productId: product.id,
+      amount: product.price,
+      status: 'Payment Held',
+      createdAt: serverTimestamp(),
+    };
 
-      toast({
-        title: 'Purchase Confirmed!',
-        description: 'Payment is now held in escrow. You will be notified when the seller ships the item.',
+    const escrowCollectionRef = collection(firestore, 'escrows');
+    addDoc(escrowCollectionRef, escrowData)
+      .then(() => {
+        toast({
+          title: 'Purchase Confirmed!',
+          description: 'Payment is now held in escrow. You will be notified when the seller ships the item.',
+        });
+        router.push('/home');
+      })
+      .catch((error) => {
+        const contextualError = new FirestorePermissionError({
+          operation: 'create',
+          path: escrowCollectionRef.path,
+          requestResourceData: escrowData,
+        });
+        errorEmitter.emit('permission-error', contextualError);
+      })
+      .finally(() => {
+        setIsSubmitting(false);
       });
-      router.push('/home');
-
-    } catch (error: any) {
-      console.error("Error creating escrow transaction:", error);
-      toast({
-        variant: 'destructive',
-        title: 'Transaction Failed',
-        description: error.message || 'There was a problem processing your purchase.',
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
   };
   
   const isLoading = isUserLoading || isProductLoading || isSellerLoading;

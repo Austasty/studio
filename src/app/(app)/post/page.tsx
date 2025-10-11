@@ -17,6 +17,8 @@ import { addDoc, collection, doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const countries = [
     { name: 'United States', code: 'US', currency: '$', states: [
@@ -108,33 +110,36 @@ export default function PostPage() {
 
     setIsSubmitting(true);
 
-    try {
-      const imageUrls = imagePreviews.map((_, index) => `https://picsum.photos/seed/prod${Date.now()}${index}/600/400`);
+    const imageUrls = imagePreviews.map((_, index) => `https://picsum.photos/seed/prod${Date.now()}${index}/600/400`);
 
-      await addDoc(collection(firestore, 'products'), {
-        ...data,
-        country: userProfile.country,
-        sellerId: auth.currentUser.uid,
-        imageUrls: imageUrls,
-        createdAt: serverTimestamp(),
-      });
+    const productData = {
+      ...data,
+      country: userProfile.country,
+      sellerId: auth.currentUser.uid,
+      imageUrls: imageUrls,
+      createdAt: serverTimestamp(),
+    };
 
-      toast({
-        title: 'Post Created!',
-        description: 'Your item has been successfully listed for sale.',
-      });
-      router.push('/home');
-
-    } catch (error: any) {
-      console.error("Error creating post: ", error);
-      toast({
-        variant: 'destructive',
-        title: 'Uh oh! Something went wrong.',
-        description: error.message || 'There was a problem creating your post.',
-      });
-    } finally {
+    const productsCollectionRef = collection(firestore, 'products');
+    addDoc(productsCollectionRef, productData)
+      .then(() => {
+        toast({
+          title: 'Post Created!',
+          description: 'Your item has been successfully listed for sale.',
+        });
+        router.push('/home');
+      })
+      .catch((error) => {
+        const contextualError = new FirestorePermissionError({
+          operation: 'create',
+          path: productsCollectionRef.path,
+          requestResourceData: productData,
+        });
+        errorEmitter.emit('permission-error', contextualError);
+      })
+      .finally(() => {
         setIsSubmitting(false);
-    }
+      });
   };
 
   return (
