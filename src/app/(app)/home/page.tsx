@@ -129,7 +129,7 @@ function ProductCard({ product }: { product: any }) {
               <p className="text-xs text-muted-foreground truncate">{product.state}, {product.country}</p>
             </div>
           </Link>
-           {user && user.uid !== seller?.id && (
+           {user && user.uid !== product.sellerId && (
               <Button variant="outline" size="sm" onClick={handleFollow} className="ml-4 shrink-0">
                 <UserPlus className="mr-2 h-4 w-4" />
                 Follow
@@ -205,7 +205,7 @@ function WhoToFollow() {
                 setIsLoading(false);
                 return;
             }
-
+            setIsLoading(true);
             try {
                 // 1. Get IDs of users the current user is already following
                 const followingRef = collection(firestore, `users/${user.uid}/following`);
@@ -214,7 +214,7 @@ function WhoToFollow() {
                 const usersToExclude = [user.uid, ...followingIds];
 
                 // 2. Get a list of potential users
-                const usersQuery = query(collection(firestore, 'users'), limit(20)); // Fetch more to have enough after filtering
+                const usersQuery = query(collection(firestore, 'users'), limit(20));
                 const usersSnap = await getDocs(usersQuery);
                 const potentialUsers = usersSnap.docs
                     .map(doc => ({ id: doc.id, ...doc.data() }))
