@@ -10,10 +10,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 const products = [
   {
-    id: 1,
+    id: "prod1",
     seller: {
       name: 'Jane Doe',
       avatarUrl: 'https://picsum.photos/seed/1/40/40',
@@ -32,7 +33,7 @@ const products = [
     }
   },
   {
-    id: 2,
+    id: "prod2",
     seller: {
       name: 'John Smith',
       avatarUrl: 'https://picsum.photos/seed/2/40/40',
@@ -62,7 +63,8 @@ const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
 
 export default function HomePage() {
   const { toast } = useToast();
-  const [liked, setLiked] = useState<number | null>(null);
+  const router = useRouter();
+  const [liked, setLiked] = useState<string | null>(null);
 
   const handleFeatureComingSoon = () => {
     toast({
@@ -71,6 +73,10 @@ export default function HomePage() {
     });
   };
   
+  const handleBuyNow = (productId: string) => {
+    router.push(`/escrow/${productId}`);
+  }
+
   return (
     <div className="bg-secondary/50 min-h-screen">
       <div className="container mx-auto max-w-2xl py-4">
@@ -122,12 +128,12 @@ export default function HomePage() {
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-1 rounded-full">
                         <div className="flex items-center gap-1">
-                            <ReactionButton icon={ThumbsUp} color="text-primary" />
-                            <ReactionButton icon={Heart} color="text-red-500" />
-                            <ReactionButton icon={Laugh} color="text-yellow-500" />
-                            <ReactionButton icon={Annoyed} color="text-orange-500" />
-                            <ReactionButton icon={Frown} color="text-yellow-500" />
-                            <ReactionButton icon={Angry} color="text-red-700" />
+                            <ReactionButton icon={ThumbsUp} color="text-primary" onClick={handleFeatureComingSoon}/>
+                            <ReactionButton icon={Heart} color="text-red-500" onClick={handleFeatureComingSoon}/>
+                            <ReactionButton icon={Laugh} color="text-yellow-500" onClick={handleFeatureComingSoon}/>
+                            <ReactionButton icon={Annoyed} color="text-orange-500" onClick={handleFeatureComingSoon}/>
+                            <ReactionButton icon={Frown} color="text-yellow-500" onClick={handleFeatureComingSoon}/>
+                            <ReactionButton icon={Angry} color="text-red-700" onClick={handleFeatureComingSoon}/>
                         </div>
                     </PopoverContent>
                   </Popover>
@@ -146,7 +152,7 @@ export default function HomePage() {
                   <Button variant="secondary" className="flex-1" onClick={handleFeatureComingSoon}>
                     Message Seller
                   </Button>
-                  <Button className="flex-1" onClick={handleFeatureComingSoon}>Buy Now (Escrow)</Button>
+                  <Button className="flex-1" onClick={() => handleBuyNow(item.id)}>Buy Now (Escrow)</Button>
                 </div>
               </CardFooter>
             </Card>
