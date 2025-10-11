@@ -15,12 +15,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { doc, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const countries = [
   { name: 'United States', code: 'US', currency: '$' },
   { name: 'Nigeria', code: 'NG', currency: '₦' },
   { name: 'United Kingdom', code: 'GB', currency: '£' },
 ];
+
+const categories = ["Phones", "Laptops", "Fashion", "Furniture", "Cars", "Books", "Other"];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,6 +36,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [country, setCountry] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const handlePasswordReset = async () => {
@@ -61,7 +65,15 @@ export default function LoginPage() {
     setIsLoading(false);
   };
 
-  const createUserProfile = async (userCredential: UserCredential, country: string) => {
+  const handleCategoryChange = (category: string) => {
+    setSelectedCategories(prev => 
+      prev.includes(category) 
+        ? prev.filter(c => c !== category) 
+        : [...prev, category]
+    );
+  };
+
+  const createUserProfile = async (userCredential: UserCredential, country: string, categories: string[]) => {
     const user = userCredential.user;
     const userDocRef = doc(firestore, 'users', user.uid);
     const profileData = {
@@ -70,6 +82,7 @@ export default function LoginPage() {
       country: country,
       verificationStatus: 'New User',
       createdAt: new Date(),
+      categoriesOfInterest: categories,
     };
     
     setDoc(userDocRef, profileData).catch((error) => {
@@ -102,7 +115,7 @@ export default function LoginPage() {
       }
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await createUserProfile(userCredential, country);
+        await createUserProfile(userCredential, country, selectedCategories);
         router.push('/home');
       } catch (error: any) {
         toast({
@@ -186,16 +199,36 @@ export default function LoginPage() {
               />
             </div>
             {mode === 'signup' && (
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm Password</Label>
-                <Input 
-                  id="confirm-password" 
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  disabled={isLoading}
-                />
-              </div>
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm Password</Label>
+                  <Input 
+                    id="confirm-password" 
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    disabled={isLoading}
+                  />
+                </div>
+                <div className="space-y-3">
+                  <Label>What are you interested in?</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {categories.map(category => (
+                      <div key={category} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`category-${category}`}
+                          checked={selectedCategories.includes(category)}
+                          onCheckedChange={() => handleCategoryChange(category)}
+                          disabled={isLoading}
+                        />
+                        <Label htmlFor={`category-${category}`} className="font-normal text-sm">
+                          {category}
+                        </Label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
             <Button className="w-full" onClick={handleAuthAction} disabled={isLoading}>
               {isLoading ? 'Loading...' : (mode === 'login' ? 'Sign In' : 'Create Account')}
@@ -232,3 +265,4 @@ export default function LoginPage() {
     </div>
   );
 }
+    
