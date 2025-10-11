@@ -205,7 +205,7 @@ export default function ProfilePage() {
                   />
               </div>
 
-              <div className="flex flex-col items-end gap-2">
+              <div className="flex justify-end">
                 <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                   <DialogTrigger asChild>
                     <Button>
@@ -260,10 +260,6 @@ export default function ProfilePage() {
                     </Form>
                   </DialogContent>
                 </Dialog>
-                <Button variant="outline" onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Log Out
-                </Button>
               </div>
 
               <div className="mt-12 space-y-2">
@@ -319,6 +315,12 @@ export default function ProfilePage() {
                 <p className="text-center text-muted-foreground">No reviews yet.</p>
               </TabsContent>
             </Tabs>
+            <div className="p-4">
+              <Button variant="outline" onClick={handleLogout} className="w-full">
+                <LogOut className="mr-2 h-4 w-4" />
+                Log Out
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
