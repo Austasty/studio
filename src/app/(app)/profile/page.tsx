@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { BadgeCheck, Camera, Star, PlusCircle, Edit } from 'lucide-react';
+import { BadgeCheck, Camera, Star, PlusCircle, Edit, LogOut, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,11 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useAuth, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { doc, updateDoc } from 'firebase/firestore';
+import Loading from '@/app/loading';
 
 
 const products = [
@@ -36,7 +41,7 @@ const products = [
 ];
 
 const profileFormSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }).optional(),
   bio: z.string().max(160, { message: 'Bio must not be longer than 160 characters.' }).optional(),
 });
 
@@ -44,41 +49,65 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 export default function ProfilePage() {
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const router = useRouter();
+
+  const userRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userRef);
+
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
   const coverImageInputRef = useRef<HTMLInputElement>(null);
   const profileImageInputRef = useRef<HTMLInputElement>(null);
+  
+  const [coverUrl, setCoverUrl] = useState('https://picsum.photos/seed/cover1/1200/400');
+  const [avatarUrl, setAvatarUrl] = useState('https://picsum.photos/seed/1/128/128');
 
-  const [user, setUser] = useState({
-    name: 'Jane Doe',
-    isVerified: true,
-    avatarUrl: 'https://picsum.photos/seed/1/128/128',
-    coverUrl: 'https://picsum.photos/seed/cover1/1200/400',
-    bio: 'Selling some of my favorite finds. Hope you like them!',
-    rating: 4.8,
-    reviews: 125,
-    followers: 1200,
-    following: 340,
-  });
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: {
-      name: user.name,
-      bio: user.bio,
+    values: {
+      name: userProfile?.name || user?.displayName || '',
+      bio: userProfile?.bio || '',
     },
+    resetOptions: {
+      keepDirtyValues: true,
+    }
   });
+  
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
+      router.push('/login');
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Logout Failed', description: error.message });
+    }
+  };
 
-  const onSubmit = (data: ProfileFormValues) => {
-    setUser(prevUser => ({
-        ...prevUser,
-        name: data.name,
-        bio: data.bio || '',
-    }));
-    toast({
-      title: 'Profile Updated',
-      description: 'Your profile has been successfully updated.',
-    });
-    setIsEditDialogOpen(false);
+  const onSubmit = async (data: ProfileFormValues) => {
+    if (!userRef) return;
+    setIsSubmitting(true);
+    try {
+        const updateData: any = {};
+        if (data.name) updateData.name = data.name;
+        if (data.bio) updateData.bio = data.bio;
+
+        await updateDoc(userRef, updateData);
+
+        toast({
+            title: 'Profile Updated',
+            description: 'Your profile has been successfully updated.',
+        });
+        setIsEditDialogOpen(false);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   const handleFeatureComingSoon = () => {
@@ -93,15 +122,24 @@ export default function ProfilePage() {
     if (file) {
       const imageUrl = URL.createObjectURL(file);
       if (imageType === 'cover') {
-        setUser(prev => ({...prev, coverUrl: imageUrl}));
+        setCoverUrl(imageUrl);
         toast({ title: 'Cover photo updated.' });
       } else {
-        setUser(prev => ({...prev, avatarUrl: imageUrl}));
+        setAvatarUrl(imageUrl);
         toast({ title: 'Profile picture updated.' });
       }
     }
   };
 
+  const isLoading = isUserLoading || isProfileLoading;
+
+  if (isLoading) {
+    return <Loading />;
+  }
+
+  const displayName = userProfile?.name || user?.email || 'User';
+  const displayBio = userProfile?.bio || 'No bio yet.';
+  const displayAvatar = userProfile?.profilePicture || avatarUrl;
 
   return (
     <div className="bg-secondary/50 min-h-full">
@@ -110,7 +148,7 @@ export default function ProfilePage() {
           <CardContent className="p-0">
             <div className="relative h-48 w-full">
               <Image
-                src={user.coverUrl}
+                src={coverUrl}
                 alt="Cover photo"
                 fill
                 className="object-cover"
@@ -133,8 +171,8 @@ export default function ProfilePage() {
             <div className="p-4 relative">
               <div className="absolute -top-16 left-4 group">
                 <Avatar className="w-32 h-32 border-4 border-card">
-                  <AvatarImage src={user.avatarUrl} alt={user.name} />
-                  <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                  <AvatarImage src={displayAvatar} alt={displayName} />
+                  <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div 
                   className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
@@ -152,9 +190,9 @@ export default function ProfilePage() {
               </div>
 
               <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={handleFeatureComingSoon}>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Add to Story
+                 <Button variant="outline" onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Log Out
                 </Button>
                 <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                   <DialogTrigger asChild>
@@ -199,9 +237,12 @@ export default function ProfilePage() {
                         </div>
                         <DialogFooter>
                           <DialogClose asChild>
-                             <Button type="button" variant="secondary">Cancel</Button>
+                             <Button type="button" variant="secondary" disabled={isSubmitting}>Cancel</Button>
                           </DialogClose>
-                          <Button type="submit">Save changes</Button>
+                          <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Save changes
+                          </Button>
                         </DialogFooter>
                       </form>
                     </Form>
@@ -211,20 +252,20 @@ export default function ProfilePage() {
 
               <div className="mt-12 space-y-2">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold">{user.name}</h1>
-                  {user.isVerified && <BadgeCheck className="h-6 w-6 text-primary" />}
+                  <h1 className="text-2xl font-bold">{displayName}</h1>
+                  {userProfile?.verificationStatus === "Verified" && <BadgeCheck className="h-6 w-6 text-primary" />}
                 </div>
 
-                <p className="text-muted-foreground">{user.bio}</p>
+                <p className="text-muted-foreground">{displayBio}</p>
 
                 <div className="flex items-center gap-4 text-sm text-muted-foreground pt-2">
                     <div className='flex items-center gap-1'>
                         <Star className='w-4 h-4 text-amber-400 fill-amber-400' />
-                        <span className='font-semibold text-foreground'>{user.rating}</span>
-                        ({user.reviews} reviews)
+                        <span className='font-semibold text-foreground'>{userProfile?.rating || 0}</span>
+                        ({userProfile?.reviews || 0} reviews)
                     </div>
-                    <span><span className='font-semibold text-foreground'>{user.followers}</span> followers</span>
-                    <span><span className='font-semibold text-foreground'>{user.following}</span> following</span>
+                    <span><span className='font-semibold text-foreground'>{userProfile?.followers || 0}</span> followers</span>
+                    <span><span className='font-semibold text-foreground'>{userProfile?.following || 0}</span> following</span>
                 </div>
               </div>
             </div>
