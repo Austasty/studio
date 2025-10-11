@@ -110,7 +110,9 @@ export default function PostPage() {
 
     setIsSubmitting(true);
 
-    const imageUrls = imagePreviews.map((_, index) => `https://picsum.photos/seed/prod${Date.now()}${index}/600/400`);
+    // In a real app, you would upload images to a service like Firebase Storage
+    // and get the download URLs. For this prototype, we'll use the local object URLs.
+    const imageUrls = imagePreviews;
 
     const productData = {
       ...data,
@@ -312,3 +314,5 @@ export default function PostPage() {
     </div>
   );
 }
+
+    

@@ -317,6 +317,7 @@ function ProductCard({ product }: { product: any }) {
        </div>
       <CardFooter className="p-2">
         <div className="flex w-full gap-2">
+           <Button variant="secondary" className="flex-1" onClick={handleFeatureComingSoon}>Message Seller</Button>
           <ReviewDialog 
             seller={seller}
             sellerId={product.sellerId}
