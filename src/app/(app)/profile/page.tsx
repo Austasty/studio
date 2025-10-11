@@ -265,8 +265,6 @@ export default function ProfilePage() {
                         <span className='font-semibold text-foreground'>{userProfile?.rating || 0}</span>
                         ({userProfile?.reviews || 0} reviews)
                     </div>
-                    <span><span className='font-semibold text-foreground'>{userProfile?.followers || 0}</span> followers</span>
-                    <span><span className='font-semibold text-foreground'>{userProfile?.following || 0}</span> following</span>
                 </div>
               </div>
             </div>
