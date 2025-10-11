@@ -56,7 +56,7 @@ export default function ProfilePage() {
   const profileImageInputRef = useRef<HTMLInputElement>(null);
   
   const [coverUrl, setCoverUrl] = useState('https://picsum.photos/seed/cover1/1200/400');
-  const [avatarUrl, setAvatarUrl] = useState(userProfile?.profilePicture || 'https://picsum.photos/seed/1/128/128');
+  const [avatarUrl, setAvatarUrl] = useState(userProfile?.profilePicture || '');
 
   useEffect(() => {
       if (!user) return;
@@ -205,7 +205,7 @@ export default function ProfilePage() {
                   />
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end items-start gap-2">
                 <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                   <DialogTrigger asChild>
                     <Button>
