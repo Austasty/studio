@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -210,29 +211,14 @@ function WhoToFollow() {
                 const followingRef = collection(firestore, `users/${user.uid}/following`);
                 const followingSnap = await getDocs(followingRef);
                 const followingIds = followingSnap.docs.map(doc => doc.id);
-
-                // 2. Query for users, excluding the current user and those already followed
                 const usersToExclude = [user.uid, ...followingIds];
-                
-                let usersQuery = query(collection(firestore, 'users'), limit(10));
-                
-                // Firestore `not-in` queries are limited to 10 values. If we need to exclude more,
-                // we have to fetch and filter on the client.
-                if (usersToExclude.length > 0 && usersToExclude.length <= 10) {
-                     usersQuery = query(collection(firestore, 'users'), where('uid', 'not-in', usersToExclude), limit(10));
-                }
-                
+
+                // 2. Get a list of potential users
+                const usersQuery = query(collection(firestore, 'users'), limit(20)); // Fetch more to have enough after filtering
                 const usersSnap = await getDocs(usersQuery);
-
-                let potentialUsers = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-                // Client-side filter if usersToExclude was too large for the query
-                 if (usersToExclude.length > 10) {
-                     potentialUsers = potentialUsers.filter(u => !usersToExclude.includes(u.id));
-                 } else {
-                     potentialUsers = potentialUsers.filter(u => u.id !== user.uid);
-                 }
-
+                const potentialUsers = usersSnap.docs
+                    .map(doc => ({ id: doc.id, ...doc.data() }))
+                    .filter(u => !usersToExclude.includes(u.id));
 
                 setUsersToFollow(potentialUsers.slice(0, 10));
 
