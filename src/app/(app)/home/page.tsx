@@ -1,10 +1,15 @@
+
 'use client';
 
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { BadgeCheck, MessageCircle } from 'lucide-react';
+import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { useState } from 'react';
 
 const products = [
   {
@@ -21,6 +26,10 @@ const products = [
       imageUrl: 'https://picsum.photos/seed/p1/600/400',
       imageHint: 'leather jacket'
     },
+    stats: {
+        likes: 12,
+        comments: 4
+    }
   },
   {
     id: 2,
@@ -36,10 +45,32 @@ const products = [
       imageUrl: 'https://picsum.photos/seed/p2/600/400',
       imageHint: 'bookshelf'
     },
+     stats: {
+        likes: 3,
+        comments: 1
+    }
   },
 ];
 
+
+const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
+    <Button variant="ghost" size="icon" className="rounded-full" {...props}>
+        <Icon className={cn("w-7 h-7 transition-transform hover:scale-125", color)} />
+        {children}
+    </Button>
+)
+
 export default function HomePage() {
+  const { toast } = useToast();
+  const [liked, setLiked] = useState<number | null>(null);
+
+  const handleFeatureComingSoon = () => {
+    toast({
+      title: 'Feature Coming Soon',
+      description: 'This functionality is under development.',
+    });
+  };
+  
   return (
     <div className="bg-secondary/50 min-h-screen">
       <div className="container mx-auto max-w-2xl py-4">
@@ -76,17 +107,46 @@ export default function HomePage() {
                     data-ai-hint={item.product.imageHint}
                   />
                 </div>
-                 <div className="px-4 pt-2">
-                    <p className="font-bold text-lg">${item.product.price}</p>
-                </div>
+                 <div className="flex justify-between items-center px-4 pt-2 text-xs text-muted-foreground">
+                    <div>{item.stats.likes} Likes</div>
+                    <div>{item.stats.comments} Comments</div>
+                 </div>
               </CardContent>
-              <CardFooter className="p-2 border-t">
+               <div className="p-2 border-t border-b flex justify-around">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                         <Button variant="ghost" className="flex-1" onClick={() => setLiked(liked === item.id ? null : item.id)}>
+                            <ThumbsUp className={cn("mr-2 h-5 w-5", liked === item.id && "text-primary fill-primary")} />
+                           Like
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-1 rounded-full">
+                        <div className="flex items-center gap-1">
+                            <ReactionButton icon={ThumbsUp} color="text-primary" />
+                            <ReactionButton icon={Heart} color="text-red-500" />
+                            <ReactionButton icon={Laugh} color="text-yellow-500" />
+                            <ReactionButton icon={Annoyed} color="text-orange-500" />
+                            <ReactionButton icon={Frown} color="text-yellow-500" />
+                            <ReactionButton icon={Angry} color="text-red-700" />
+                        </div>
+                    </PopoverContent>
+                  </Popover>
+
+                  <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
+                    <MessageCircle className="mr-2 h-5 w-5" />
+                    Comment
+                  </Button>
+                  <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
+                    <Share2 className="mr-2 h-5 w-5" />
+                    Share
+                  </Button>
+               </div>
+              <CardFooter className="p-2">
                 <div className="flex w-full gap-2">
-                  <Button variant="secondary" className="flex-1">
-                    <MessageCircle className="mr-2 h-4 w-4" />
+                  <Button variant="secondary" className="flex-1" onClick={handleFeatureComingSoon}>
                     Message Seller
                   </Button>
-                  <Button className="flex-1">Buy Now (Escrow)</Button>
+                  <Button className="flex-1" onClick={handleFeatureComingSoon}>Buy Now (Escrow)</Button>
                 </div>
               </CardFooter>
             </Card>
