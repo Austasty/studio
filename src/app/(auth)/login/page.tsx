@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -14,6 +13,8 @@ import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmail
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { doc, setDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const countries = [
   { name: 'United States', code: 'US', currency: '$' },
@@ -63,22 +64,27 @@ export default function LoginPage() {
   const createUserProfile = async (userCredential: UserCredential, country: string) => {
     const user = userCredential.user;
     const userDocRef = doc(firestore, 'users', user.uid);
-    try {
-        await setDoc(userDocRef, {
-            uid: user.uid,
-            email: user.email,
-            country: country,
-            verificationStatus: 'New User',
-            createdAt: new Date(),
-        });
-    } catch (error: any) {
-        console.error("Error creating user profile: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Profile Creation Failed',
-            description: 'Could not save your profile information. Please contact support.',
-        });
-    }
+    const profileData = {
+      uid: user.uid,
+      email: user.email,
+      country: country,
+      verificationStatus: 'New User',
+      createdAt: new Date(),
+    };
+    
+    setDoc(userDocRef, profileData).catch((error) => {
+      const contextualError = new FirestorePermissionError({
+        operation: 'create',
+        path: userDocRef.path,
+        requestResourceData: profileData,
+      });
+      errorEmitter.emit('permission-error', contextualError);
+      toast({
+        variant: 'destructive',
+        title: 'Profile Creation Failed',
+        description: 'Could not save your profile information. Please contact support.',
+      });
+    });
   }
 
   const handleAuthAction = async () => {
@@ -226,5 +232,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-    
