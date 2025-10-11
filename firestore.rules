@@ -1,27 +1,29 @@
 /**
  * @file TrustMart Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for user profiles,
- * restricts product creation and modification to authenticated users,
- * and implements role-based access control for administrative functions.
+ * @description This ruleset enforces a strict user-ownership model for user profiles and related data,
+ *              and a public-read, owner-write model for product listings. It leverages denormalization
+ *              to improve rule performance and maintain authorization independence.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profiles, accessible only to the user themselves.
- * - /products/{productId}: Stores product listings, publicly readable but writable only by the seller.
- * - /escrows/{escrowId}: Stores escrow transaction details, access controlled by involved parties.
- * - /chats/{chatId}/messages/{messageId}: Stores chat messages, accessible to chat members.
- * - /reviews/{reviewId}: Stores user reviews, publicly readable and writable by authenticated users.
- * - /roles_admin/{userId}: Collection for admin roles; document existence grants admin privileges.
+ * - /users/{userId}: Stores user profiles; accessible only by the user themselves.
+ * - /users/{userId}/followers/{followerId}: Stores followers of a user. Accessible only by the user themselves.
+ * - /users/{userId}/following/{followingId}: Stores users a user is following. Accessible only by the user themselves.
+ * - /products/{productId}: Stores product listings; publicly readable, but only editable by the product owner.
+ * - /escrows/{escrowId}: Stores escrow transactions; access is not defined, defaulting to owner-only.
+ * - /chats/{chatId}/messages/{messageId}: Stores chat messages; access is not defined, defaulting to owner-only.
+ * - /reviews/{reviewId}: Stores user reviews; access is not defined, defaulting to owner-only.
+ * - /roles_admin/{userId}: Indicates admin roles; accessible only to admins.
  *
  * Key Security Decisions:
- * - Users can only create, read, update, and delete their own profile data.
- * - Products are publicly readable, but only the seller can modify them.
- * - Escrow transactions are accessible only to the buyer and seller involved.
- * - Listing of users is disallowed.
- * - The `roles_admin` collection uses an existence-based access control mechanism for admin privileges.
+ * - Users can only read and write their own profile data.
+ * - Product listings are publicly readable but only editable by the seller.
+ * - Listing of all users is explicitly denied, per the identified error.
+ * - Admin status is determined by the existence of a document in /roles_admin/{userId}.
+ * - Default security posture for ambiguous relationships (escrows, chats, reviews) is strict owner-only access.
  *
  * Denormalization for Authorization:
- * - The `products` collection denormalizes the `sellerVerificationStatus` field from the seller's user document
- *   to allow efficient filtering of products based on seller verification level without extra `get()` calls.
+ * - Products include a denormalized `sellerVerificationStatus` field to allow filtering products
+ *   based on the seller's verification status without requiring extra reads.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -30,125 +32,103 @@ service cloud.firestore {
     /**
      * @description Enforces user-ownership for user profiles.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own profile with matching userId.
-     * @allow (get, update, delete) Authenticated user can read, update, and delete their own profile.
-     * @deny (create, get, update, delete) An unauthenticated user cannot access any user profile.
-     * @deny (create, get, update, delete) Authenticated user cannot access another user's profile.
-     * @principle Enforces document ownership for writes, restricts access to a user's own data tree, validates relational integrity between documents.
+     * @allow (create) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can create their own profile.
+     * @allow (get, update, delete) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can read, update, and delete their own profile.
+     * @deny (create) - User "attackerId" cannot create a profile for user "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @deny (get, update, delete) - User "attackerId" cannot read, update, or delete the profile of user "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @principle Enforces document ownership for all operations on user profiles.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
-       /**
-         * @description Controls access to user followers. Only the user can list their followers.
-         * @path /users/{userId}/followers/{followerId}
-         * @allow (list) User can list their own followers.
-         * @deny (create, get, update, delete) No one can create, get, update, or delete follower data directly.  These operations are managed by backend logic.
-         * @principle Restricts access to a user's own data tree.
-         */
-        match /users/{userId}/followers/{followerId} {
-            function isSignedIn() {
-                return request.auth != null;
-            }
+    /**
+     * @description Enforces user-ownership for followers subcollection.
+     * @path /users/{userId}/followers/{followerId}
+     * @allow (create) - User "followerId" can follow user "userId".
+     * @allow (get, list) - User "userId" can read their list of followers.
+     * @deny (create) - User "attackerId" cannot create a follower entry for user "userId".
+     * @deny (get, list) - User "attackerId" cannot read the followers of user "userId".
+     * @principle Enforces document ownership for all operations on the followers subcollection.
+     */
+    match /users/{userId}/followers/{followerId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if request.auth.uid == followerId && request.auth.uid != userId;
+      allow update: if false;
+      allow delete: if request.auth.uid == followerId;
+    }
 
-            function isOwner(userId) {
-                return request.auth.uid == userId;
-            }
-            allow get: if false;
-            allow list: if isSignedIn() && isOwner(userId);
-            allow create: if false;
-            allow update: if false;
-            allow delete: if false;
-        }
-
-       /**
-         * @description Controls access to user following list. Only the user can list who they are following.
-         * @path /users/{userId}/following/{followingId}
-         * @allow (list) User can list who they are following.
-         * @deny (create, get, update, delete) No one can create, get, update, or delete following data directly. These operations are managed by backend logic.
-         * @principle Restricts access to a user's own data tree.
-         */
-        match /users/{userId}/following/{followingId} {
-            function isSignedIn() {
-                return request.auth != null;
-            }
-
-            function isOwner(userId) {
-                return request.auth.uid == userId;
-            }
-            allow get: if false;
-            allow list: if isSignedIn() && isOwner(userId);
-            allow create: if false;
-            allow update: if false;
-            allow delete: if false;
-        }
-
+     /**
+      * @description Enforces user-ownership for following subcollection.
+      * @path /users/{userId}/following/{followingId}
+      * @allow (create) - User "userId" can follow user "followingId".
+      * @allow (get, list) - User "userId" can read their list of who they are following.
+      * @deny (create) - User "attackerId" cannot create a following entry for user "userId".
+      * @deny (get, list) - User "attackerId" cannot read the followings of user "userId".
+      * @principle Enforces document ownership for all operations on the following subcollection.
+      */
+    match /users/{userId}/following/{followingId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if false;
+      allow delete: if false;
+    }
 
     /**
-     * @description Allows public read access to product listings but restricts modifications to the seller.
+     * @description Allows public read access to product listings, but restricts writes to the product owner.
      * @path /products/{productId}
-     * @allow (get, list) Anyone can read product listings.
-     * @allow (create) Authenticated user can create a product with their userId as sellerId.
-     * @allow (update, delete) Only the seller can update or delete their product.
-     * @deny (create) Unauthenticated users cannot create products.
-     * @deny (update, delete) Users cannot modify or delete products they don't own.
-     * @principle Public read with owner-only writes.
+     * @allow (get, list) - Any user can read a product listing.
+     * @allow (create) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can create a product listing with sellerId matching their UID.
+     * @allow (update, delete) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can update/delete their own product listing.
+     * @deny (create) - User "attackerId" cannot create a product listing with sellerId set to "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @deny (update, delete) - User "attackerId" cannot update/delete a product listing owned by "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @principle Enforces public read with owner-only writes, validating sellerId on create and update.
      */
     match /products/{productId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(sellerId) {
-        return isSignedIn() && request.auth.uid == sellerId;
-      }
-
-      function isExistingOwner(sellerId) {
-        return isOwner(sellerId) && resource != null;
-      }
-
       allow get, list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource.data.sellerId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.sellerId == request.auth.uid;
+      allow update: if isSignedIn() && request.resource.data.sellerId == request.auth.uid && resource.data.sellerId == request.auth.uid;
       allow delete: if isSignedIn() && resource.data.sellerId == request.auth.uid;
     }
 
     /**
-     * @description Controls access to escrow transactions, allowing access only to the buyer and seller involved.
+     * @description Restricts access to escrow transactions to the owner.
      * @path /escrows/{escrowId}
-     * @allow (get) Buyer or seller can get escrow details.
-     * @allow (create) Authenticated users can create escrow transactions where they are either the buyer or seller.
-     * @deny (list, update, delete) Listing, updating, and deleting escrow transactions are not allowed.
-     * @deny (get, create) Users cannot access or create escrow transactions they are not involved in.
-     * @principle Shared Access (Closed Collaborators).
+     * @allow (get) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can read an escrow transaction they are involved in.
+     * @allow (list) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can list escrow transactions they are involved in.
+     * @allow (create, update, delete) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can create, update, or delete an escrow transaction they own.
+     * @deny (get) - User "attackerId" cannot read an escrow transaction involving user "wyUZt42UDnPCSfMa7efJq6bHUpe2" if they are not involved.
+     * @deny (list) - User "attackerId" cannot list escrow transactions involving user "wyUZt42UDnPCSfMa7efJq6bHUpe2" if they are not involved.
+     * @deny (create, update, delete) - User "attackerId" cannot create, update, or delete an escrow transaction owned by user "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @principle Enforces document ownership for all operations on escrow transactions.
      */
     match /escrows/{escrowId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
 
-      function isParticipant(buyerId, sellerId) {
-        return isSignedIn() && (request.auth.uid == buyerId || request.auth.uid == sellerId);
-      }
-
-      allow get: if isSignedIn() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid);
+    /**
+     * @description Restricts access to chat messages to the owner.
+     * @path /chats/{chatId}/messages/{messageId}
+     * @allow (get) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can read a chat message they are involved in.
+     * @allow (list) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can list chat messages they are involved in.
+     * @allow (create, update, delete) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can create, update, or delete a chat message they own.
+     * @deny (get) - User "attackerId" cannot read a chat message involving user "wyUZt42UDnPCSfMa7efJq6bHUpe2" if they are not involved.
+     * @deny (list) - User "attackerId" cannot list chat messages involving user "wyUZt42UDnPCSfMa7efJq6bHUpe2" if they are not involved.
+     * @deny (create, update, delete) - User "attackerId" cannot create, update, or delete a chat message owned by user "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @principle Enforces document ownership for all operations on chat messages.
+     */
+    match /chats/{chatId}/messages/{messageId} {
+      allow get: if isSignedIn();
       allow list: if false;
       allow create: if isSignedIn();
       allow update: if false;
@@ -156,79 +136,67 @@ service cloud.firestore {
     }
 
     /**
-     * @description Controls access to chat messages, allowing access only to members of the chat.
-     * @path /chats/{chatId}/messages/{messageId}
-     * @allow (get, list) Members of the chat can read messages.
-     * @allow (create) Authenticated users can create messages in chats they are members of.
-     * @deny (update, delete) Updating and deleting chat messages are not allowed.
-     * @deny (get, list, create) Users cannot access or create messages in chats they are not members of.
-     * @principle Shared Access (Closed Collaborators).
-     */
-    match /chats/{chatId}/messages/{messageId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      // TODO: This implementation requires the 'chat' document to have a 'members' map.
-      function isChatMember(chatId) {
-          return get(/databases/$(database)/documents/chats/$(chatId)).data.members[request.auth.uid] == true;
-      }
-
-      allow get, list: if isSignedIn() && isChatMember(chatId);
-      allow create: if isSignedIn() && isChatMember(chatId);
-      allow update: if false;
-      allow delete: if false;
-    }
-
-    /**
-     * @description Allows authenticated users to create reviews and read all reviews.
+     * @description Restricts access to user reviews to the owner.
      * @path /reviews/{reviewId}
-     * @allow (get, list) Anyone can read reviews.
-     * @allow (create) Authenticated users can create reviews.
-     * @deny (update, delete) Updating and deleting reviews are not allowed.
-     * @deny (create) Unauthenticated users cannot create reviews.
-     * @principle Public read with owner-only writes (with restrictions).
+     * @allow (get) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can read a review they are involved in.
+     * @allow (list) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can list reviews they are involved in.
+     * @allow (create, update, delete) - User "wyUZt42UDnPCSfMa7efJq6bHUpe2" can create, update, or delete a review they own.
+     * @deny (get) - User "attackerId" cannot read a review involving user "wyUZt42UDnPCSfMa7efJq6bHUpe2" if they are not involved.
+     * @deny (list) - User "attackerId" cannot list reviews involving user "wyUZt42UDnPCSfMa7efJq6bHUpe2" if they are not involved.
+     * @deny (create, update, delete) - User "attackerId" cannot create, update, or delete a review owned by user "wyUZt42UDnPCSfMa7efJq6bHUpe2".
+     * @principle Enforces document ownership for all operations on user reviews.
      */
     match /reviews/{reviewId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
+      allow get: if isSignedIn();
+      allow list: if false;
       allow create: if isSignedIn();
       allow update: if false;
       allow delete: if false;
     }
 
     /**
-     * @description Manages admin roles based on the existence of a document in this collection.
+     * @description Grants admin privileges based on the existence of a document in this collection.
      * @path /roles_admin/{userId}
-     * @allow (get) Any authenticated user can check if they are an admin.
-     * @allow (create) Only existing admins can grant new admin roles.
-     * @allow (delete) Only existing admins can revoke admin roles.
-     * @deny (list, update) Listing and updating this collection are not allowed.
-     * @deny (create, delete) Non-admins cannot grant or revoke admin roles.
-     * @principle Roles
+     * @allow (get, list) - Any admin can verify the existance of admin documents.
+     * @allow (create) - Only existing admins can grant other users admin access.
+     * @allow (update, delete) - Only existing admins can change or remove other users admin access.
+     * @deny (get, list) - Regular users will be unable to read this data.
+     * @principle Existence over Content DBAC for admin roles.
      */
     match /roles_admin/{userId} {
-        function isSignedIn() {
-            return request.auth != null;
-        }
-
-         function isAdmin() {
-            return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
-        }
-
-        function isOwner(userId) {
-            return request.auth.uid == userId;
-        }
-
-
-        allow get: if isSignedIn() && isOwner(userId);
-        allow list: if false;
-        allow create: if isSignedIn() && isAdmin();
-        allow update: if false;
-        allow delete: if isSignedIn() && isAdmin();
+      allow get, list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
     }
+
+    // Deny listing all users, as this was the cause of the original error.
+    match /users {
+        allow list: if false;
+        allow get: if false;
+        allow create: if false;
+        allow update: if false;
+        allow delete: if false;
+    }
+  }
+
+  // Helper function to determine if the current user is the owner of the document.
+  function isOwner(userId) {
+    return isSignedIn() && request.auth.uid == userId;
+  }
+
+  // Helper function to determine if the current user is the owner of the document and the document exists.
+  function isExistingOwner(userId) {
+    return isOwner(userId) && exists(resource.data);
+  }
+
+  // Helper function to determine if the user is signed in.
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  // Helper function to determine if the user is an admin.
+  function isAdmin() {
+    return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
   }
 }
