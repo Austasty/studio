@@ -38,8 +38,16 @@
           "description": "Verification status of the user (New User, Verified, Super Seller)."
         },
         "country": {
-            "type": "string",
-            "description": "The country the user resides in."
+          "type": "string",
+          "description": "The country the user resides in."
+        },
+        "followers": {
+          "type": "number",
+          "description": "The number of users following this user."
+        },
+        "following": {
+          "type": "number",
+          "description": "The number of users this user is following."
         }
       },
       "required": [
@@ -75,16 +83,16 @@
           "description": "Price of the product."
         },
         "country": {
-            "type": "string",
-            "description": "Country where the product is located."
+          "type": "string",
+          "description": "Country where the product is located."
         },
         "state": {
-            "type": "string",
-            "description": "State where the product is located."
+          "type": "string",
+          "description": "State where the product is located."
         },
         "localGovernment": {
-            "type": "string",
-            "description": "Local government area where the product is located."
+          "type": "string",
+          "description": "Local government area where the product is located."
         },
         "category": {
           "type": "string",
@@ -258,6 +266,30 @@
           ]
         }
       },
+       {
+        "path": "/users/{userId}/followers/{followerId}",
+        "definition": {
+          "entityName": "User",
+          "schema": { "$ref": "#/backend/entities/User" },
+          "description": "Subcollection to store the followers of a user. Document ID is the follower's user ID.",
+          "params": [
+            { "name": "userId", "description": "The user being followed." },
+            { "name": "followerId", "description": "The user who is following." }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/following/{followingId}",
+        "definition": {
+          "entityName": "User",
+          "schema": { "$ref": "#/backend/entities/User" },
+          "description": "Subcollection to store which users a user is following. Document ID is the user ID of the person being followed.",
+          "params": [
+            { "name": "userId", "description": "The user who is following someone." },
+            { "name": "followingId", "description": "The user who is being followed." }
+          ]
+        }
+      },
       {
         "path": "/products/{productId}",
         "definition": {
@@ -343,7 +375,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure for TrustMart is designed to ensure security, scalability, and ease of debugging, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. \n\n1.  **Users:** User data is stored in `/users/{userId}`.  This provides path-based ownership, which is simple and secure.  User verification status is stored directly in the user document.\n\n2.  **Products:** Products are stored in `/products/{productId}`. The `sellerId` field within the product document establishes the relationship between a user and their products, enabling efficient querying of products by a specific seller.  To ensure authorization independence (and QAPs), the product document also includes a denormalized `sellerVerificationStatus` field copied from the seller's user document. This eliminates the need for `get()` calls in security rules when listing products based on seller verification status.\n\n3.  **Escrow Transactions:** Escrow transactions are stored in `/escrows/{escrowId}`. Each document contains the `buyerId`, `sellerId`, and `productId`. This allows direct access to escrow data without complex queries. The `status` field explicitly models the state of the escrow transaction.\n\n4.  **Chat Messages:** Chat messages are stored in `/chats/{chatId}/messages/{messageId}`. Each chat has a unique ID. The subcollection `messages` holds the individual messages.  To enable simple security rules, each `chat` document should include a `members` map (e.g., `{userId1: true, userId2: true}`).\n\n5.  **Reviews:** Reviews are stored in `/reviews/{reviewId}`. Each review contains `reviewerId` and `revieweeId`, facilitating easy retrieval of reviews for a specific user.  Aggregated review data can be denormalized to the user document (`rating` field) to display a user's average rating without requiring complex aggregations.\n\n6.  **Admin Roles:** Admin roles are managed using the `/roles_admin/{userId}` collection. The existence of a document in this collection grants admin privileges. This is Existence over Content DBAC.\n\n**Authorization Independence & Denormalization:** The denormalization of `sellerVerificationStatus` into the `products` collection is crucial. It allows security rules to efficiently filter products based on the seller's verification level without needing to perform costly and complex `get()` operations to retrieve the user's document.\n\n**QAPs (Rules are not Filters):**\nThe segregation of data into collections with homogeneous security postures, combined with denormalization, enables secure `list` operations.  For example, listing all products requires only checking the `sellerVerificationStatus` field, which is directly available in the product document. Products can be filtered by category because the category is stored directly in the `/products/{productId}` collection.\n"
+    "reasoning": "The Firestore structure for TrustMart is designed to ensure security, scalability, and ease of debugging, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. \n\n1.  **Users:** User data is stored in `/users/{userId}`.  This provides path-based ownership, which is simple and secure.  User verification status is stored directly in the user document.\n\n2.  **Products:** Products are stored in `/products/{productId}`. The `sellerId` field within the product document establishes the relationship between a user and their products, enabling efficient querying of products by a specific seller.  To ensure authorization independence (and QAPs), the product document also includes a denormalized `sellerVerificationStatus` field copied from the seller's user document. This eliminates the need for `get()` calls in security rules when listing products based on seller verification status.\n\n3.  **Escrow Transactions:** Escrow transactions are stored in `/escrows/{escrowId}`. Each document contains the `buyerId`, `sellerId`, and `productId`. This allows direct access to escrow data without complex queries. The `status` field explicitly models the state of the escrow transaction.\n\n4.  **Chat Messages:** Chat messages are stored in `/chats/{chatId}/messages/{messageId}`. Each chat has a unique ID. The subcollection `messages` holds the individual messages.  To enable simple security rules, each `chat` document should include a `members` map (e.g., `{userId1: true, userId2: true}`).\n\n5.  **Reviews:** Reviews are stored in `/reviews/{reviewId}`. Each review contains `reviewerId` and `revieweeId`, facilitating easy retrieval of reviews for a specific user.  Aggregated review data can be denormalized to the user document (`rating` field) to display a user's average rating without requiring complex aggregations.\n\n6.  **Admin Roles:** Admin roles are managed using the `/roles_admin/{userId}` collection. The existence of a document in this collection grants admin privileges. This is Existence over Content DBAC.\n\n7. **Follows:** The follow relationship is modeled using two subcollections: `/users/{userId}/followers/{followerId}` and `/users/{userId}/following/{followingId}`. This allows for efficient lookups of followers and following lists. The `followers` and `following` count on the user document are denormalized and can be updated using Cloud Functions for scalability.\n\n**Authorization Independence & Denormalization:** The denormalization of `sellerVerificationStatus` into the `products` collection is crucial. It allows security rules to efficiently filter products based on the seller's verification level without needing to perform costly and complex `get()` operations to retrieve the user's document.\n\n**QAPs (Rules are not Filters):**\nThe segregation of data into collections with homogeneous security postures, combined with denormalization, enables secure `list` operations.  For example, listing all products requires only checking the `sellerVerificationStatus` field, which is directly available in the product document. Products can be filtered by category because the category is stored directly in the `/products/{productId}` collection.\n"
   }
 }
-    

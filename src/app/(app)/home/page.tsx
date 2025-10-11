@@ -5,15 +5,16 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2 } from 'lucide-react';
+import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2, UserPlus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, doc, query, where, limit } from 'firebase/firestore';
 import Loading from '@/app/loading';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 
 const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
     <Button variant="ghost" size="icon" className="rounded-full" {...props}>
@@ -69,20 +70,26 @@ function ProductCard({ product }: { product: any }) {
   return (
     <Card className="overflow-hidden">
       <CardHeader className="p-4">
-        <div className="flex items-center gap-3">
-          <Avatar>
-            <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
-            <AvatarFallback>{seller?.name?.charAt(0) || seller?.email?.charAt(0)}</AvatarFallback>
-          </Avatar>
-          <div className="grid gap-0.5">
-            <div className="flex items-center gap-1">
-              <p className="font-semibold">{seller?.name || seller?.email}</p>
-              {seller?.verificationStatus === 'Verified' && (
-                <BadgeCheck className="h-4 w-4 text-primary" />
-              )}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Avatar>
+              <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
+              <AvatarFallback>{seller?.name?.charAt(0) || seller?.email?.charAt(0)}</AvatarFallback>
+            </Avatar>
+            <div className="grid gap-0.5">
+              <div className="flex items-center gap-1">
+                <p className="font-semibold">{seller?.name || seller?.email}</p>
+                {seller?.verificationStatus === 'Verified' && (
+                  <BadgeCheck className="h-4 w-4 text-primary" />
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">{product.state}, {product.country}</p>
             </div>
-            <p className="text-xs text-muted-foreground">{product.state}, {product.country}</p>
           </div>
+           <Button size="sm" variant="outline" onClick={handleFeatureComingSoon}>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Follow
+            </Button>
         </div>
       </CardHeader>
       <CardContent className="p-0">
@@ -144,6 +151,74 @@ function ProductCard({ product }: { product: any }) {
   );
 }
 
+function WhoToFollow() {
+    const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+    
+    // Query to get a few users, excluding the current user.
+    const usersQuery = useMemoFirebase(() => {
+        if (!user) return null;
+        return query(
+            collection(firestore, 'users'), 
+            where('uid', '!=', user.uid),
+            limit(10)
+        );
+    }, [firestore, user]);
+
+    const { data: users, isLoading } = useCollection(usersQuery);
+
+    const handleFollow = () => {
+        toast({
+            title: 'Feature Coming Soon',
+            description: 'This functionality is under development.',
+        });
+    };
+
+    if (isLoading) {
+        return (
+            <div className="space-y-2">
+                <div className="h-5 w-32 bg-muted rounded animate-pulse"></div>
+                <div className="flex space-x-4">
+                    {[...Array(5)].map((_, i) => (
+                        <div key={i} className="flex-shrink-0 w-36 h-48 bg-card border rounded-lg animate-pulse"></div>
+                    ))}
+                </div>
+            </div>
+        )
+    }
+
+    if (!users || users.length === 0) {
+        return null; // Don't show the section if there's no one to follow
+    }
+
+    return (
+        <div className="space-y-3">
+            <h2 className="text-lg font-semibold px-1">Who to Follow</h2>
+            <ScrollArea className="w-full whitespace-nowrap">
+                <div className="flex space-x-4 pb-4">
+                    {users.map(u => (
+                        <Card key={u.id} className="flex-shrink-0 w-36 text-center">
+                            <CardContent className="p-4 flex flex-col items-center gap-2">
+                                <Avatar className="w-16 h-16">
+                                    <AvatarImage src={u.profilePicture} />
+                                    <AvatarFallback>{u.name?.charAt(0) || u.email?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <p className="font-semibold truncate w-full">{u.name || u.email}</p>
+                                <p className="text-xs text-muted-foreground">{u.followers || 0} followers</p>
+                                <Button size="sm" className="w-full" onClick={handleFollow}>
+                                    <UserPlus className="mr-2 h-4 w-4" /> Follow
+                                </Button>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+                <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+        </div>
+    );
+}
+
 export default function HomePage() {
   const firestore = useFirestore();
   const productsQuery = useMemoFirebase(() => collection(firestore, 'products'), [firestore]);
@@ -157,6 +232,7 @@ export default function HomePage() {
     <div className="bg-secondary/50 min-h-screen">
       <div className="container mx-auto max-w-2xl py-4">
         <div className="space-y-4">
+          <WhoToFollow />
           {products && products.length > 0 ? (
             products.map((product) => (
               <ProductCard key={product.id} product={product} />
