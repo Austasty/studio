@@ -32,6 +32,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -73,11 +74,12 @@ export default function LoginPage() {
     );
   };
 
-  const createUserProfile = async (userCredential: UserCredential, country: string, categories: string[]) => {
+  const createUserProfile = async (userCredential: UserCredential, name: string, country: string, categories: string[]) => {
     const user = userCredential.user;
     const userDocRef = doc(firestore, 'users', user.uid);
     const profileData = {
       uid: user.uid,
+      name: name,
       email: user.email,
       country: country,
       verificationStatus: 'New User',
@@ -103,6 +105,11 @@ export default function LoginPage() {
   const handleAuthAction = async () => {
     setIsLoading(true);
     if (mode === 'signup') {
+       if (!name) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please enter your full name.' });
+        setIsLoading(false);
+        return;
+      }
       if (password !== confirmPassword) {
         toast({ variant: 'destructive', title: 'Error', description: 'Passwords do not match.' });
         setIsLoading(false);
@@ -115,7 +122,7 @@ export default function LoginPage() {
       }
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await createUserProfile(userCredential, country, selectedCategories);
+        await createUserProfile(userCredential, name, country, selectedCategories);
         router.push('/home');
       } catch (error: any) {
         toast({
@@ -153,6 +160,19 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
+            {mode === 'signup' && (
+               <div className="space-y-2">
+                <Label htmlFor="name">Full Name</Label>
+                <Input 
+                  id="name" 
+                  type="text" 
+                  placeholder="John Doe" 
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  disabled={isLoading}
+                />
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input 
@@ -265,4 +285,5 @@ export default function LoginPage() {
     </div>
   );
 }
+    
     
