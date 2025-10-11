@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -18,9 +19,18 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const countries = [
-  { name: 'United States', code: 'US', currency: '$' },
-  { name: 'Nigeria', code: 'NG', currency: '₦' },
-  { name: 'United Kingdom', code: 'GB', currency: '£' },
+    { name: 'United States', code: 'US', currency: '$', states: [
+        { name: 'California', localGovernments: ['Los Angeles', 'San Francisco'] },
+        { name: 'New York', localGovernments: ['New York City', 'Buffalo'] }
+    ]},
+    { name: 'Nigeria', code: 'NG', currency: '₦', states: [
+        { name: 'Lagos', localGovernments: ['Ikeja', 'Badagry'] },
+        { name: 'Abuja', localGovernments: ['Gwagwalada', 'Kuje'] }
+    ]},
+    { name: 'United Kingdom', code: 'GB', currency: '£', states: [
+        { name: 'England', localGovernments: ['London', 'Manchester'] },
+        { name: 'Scotland', localGovernments: ['Edinburgh', 'Glasgow'] }
+    ]}
 ];
 
 const categories = ["Phones", "Laptops", "Fashion", "Furniture", "Cars", "Books", "Other"];
@@ -37,8 +47,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [country, setCountry] = useState('');
+  const [state, setState] = useState('');
+  const [localGovernment, setLocalGovernment] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  const selectedCountryDetails = useMemo(() => countries.find(c => c.name === country), [country]);
+  const states = useMemo(() => selectedCountryDetails?.states || [], [selectedCountryDetails]);
+  const localGovernments = useMemo(() => states.find(s => s.name === state)?.localGovernments || [], [state, states]);
+
+  useEffect(() => {
+    setState('');
+    setLocalGovernment('');
+  }, [country]);
+
+  useEffect(() => {
+    setLocalGovernment('');
+  }, [state]);
+
 
   const handlePasswordReset = async () => {
     if (!email) {
@@ -74,7 +100,7 @@ export default function LoginPage() {
     );
   };
 
-  const createUserProfile = async (userCredential: UserCredential, name: string, country: string, categories: string[]) => {
+  const createUserProfile = async (userCredential: UserCredential) => {
     const user = userCredential.user;
     const userDocRef = doc(firestore, 'users', user.uid);
     const profileData = {
@@ -82,9 +108,11 @@ export default function LoginPage() {
       name: name,
       email: user.email,
       country: country,
+      state: state,
+      localGovernment: localGovernment,
       verificationStatus: 'New User',
       createdAt: new Date(),
-      categoriesOfInterest: categories,
+      categoriesOfInterest: selectedCategories,
     };
     
     setDoc(userDocRef, profileData).catch((error) => {
@@ -105,8 +133,8 @@ export default function LoginPage() {
   const handleAuthAction = async () => {
     setIsLoading(true);
     if (mode === 'signup') {
-       if (!name) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Please enter your full name.' });
+       if (!name || !email || !password || !country || !state) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please fill out all required fields.' });
         setIsLoading(false);
         return;
       }
@@ -115,14 +143,9 @@ export default function LoginPage() {
         setIsLoading(false);
         return;
       }
-      if (!country) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Please select a country.' });
-        setIsLoading(false);
-        return;
-      }
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await createUserProfile(userCredential, name, country, selectedCategories);
+        await createUserProfile(userCredential);
         router.push('/home');
       } catch (error: any) {
         toast({
@@ -170,6 +193,7 @@ export default function LoginPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   disabled={isLoading}
+                  required
                 />
               </div>
             )}
@@ -182,12 +206,14 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isLoading}
+                required
               />
             </div>
             {mode === 'signup' && (
+              <>
                 <div className="space-y-2">
                     <Label htmlFor="country">Country</Label>
-                    <Select onValueChange={setCountry} disabled={isLoading}>
+                    <Select onValueChange={setCountry} value={country} disabled={isLoading} required>
                         <SelectTrigger id="country">
                             <SelectValue placeholder="Select your country" />
                         </SelectTrigger>
@@ -196,6 +222,31 @@ export default function LoginPage() {
                         </SelectContent>
                     </Select>
                 </div>
+                <div className="grid grid-cols-2 gap-4">
+                   <div className="space-y-2">
+                        <Label htmlFor="state">State</Label>
+                        <Select onValueChange={setState} value={state} disabled={isLoading || !country} required>
+                            <SelectTrigger id="state">
+                                <SelectValue placeholder="Select State" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {states.map(s => <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="localGovernment">{selectedCountryDetails?.code === 'NG' ? 'LGA' : 'City/Town'}</Label>
+                        <Select onValueChange={setLocalGovernment} value={localGovernment} disabled={isLoading || !state} required>
+                            <SelectTrigger id="localGovernment">
+                                <SelectValue placeholder="Select location" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {localGovernments.map(lg => <SelectItem key={lg} value={lg}>{lg}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+              </>
             )}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -216,6 +267,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
+                required
               />
             </div>
             {mode === 'signup' && (
@@ -228,6 +280,7 @@ export default function LoginPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     disabled={isLoading}
+                    required
                   />
                 </div>
                 <div className="space-y-3">
@@ -285,5 +338,4 @@ export default function LoginPage() {
     </div>
   );
 }
-    
     

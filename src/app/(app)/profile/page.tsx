@@ -58,6 +58,22 @@ export default function ProfilePage() {
   const [coverUrl, setCoverUrl] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
+  const form = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+  });
+
+  useEffect(() => {
+    if (userProfile) {
+      form.reset({
+        name: userProfile.name || user?.displayName || '',
+        bio: userProfile.bio || '',
+      });
+      setAvatarUrl(userProfile.profilePicture || '');
+      // Assuming you might add a cover photo URL to userProfile in the future
+      // setCoverUrl(userProfile.coverPicture || '');
+    }
+  }, [userProfile, user, form]);
+  
   useEffect(() => {
       if (!user) return;
       
@@ -85,17 +101,6 @@ export default function ProfilePage() {
       fetchFollowCounts();
   }, [user, firestore, toast]);
 
-
-  const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileFormSchema),
-    values: {
-      name: userProfile?.name || user?.displayName || '',
-      bio: userProfile?.bio || '',
-    },
-    resetOptions: {
-      keepDirtyValues: true,
-    }
-  });
   
   const handleLogout = async () => {
     try {
@@ -116,6 +121,8 @@ export default function ProfilePage() {
         if (data.bio) updateData.bio = data.bio;
 
         await updateDoc(userRef, updateData);
+        
+        form.reset(data); // Reset the form with the new values
 
         toast({
             title: 'Profile Updated',
@@ -159,7 +166,7 @@ export default function ProfilePage() {
 
   const displayName = userProfile?.name || 'User';
   const displayBio = userProfile?.bio || 'No bio yet.';
-  const displayAvatar = avatarUrl || userProfile?.profilePicture;
+  const displayAvatar = avatarUrl;
   const currencySymbol = userProfile?.country === 'Nigeria' ? '₦' : userProfile?.country === 'United Kingdom' ? '£' : '$';
 
   return (
@@ -333,3 +340,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
