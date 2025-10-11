@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc, updateDoc, increment, getCountFromServer, addDoc, runTransaction, writeBatch } from 'firebase/firestore';
+import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc, updateDoc, increment, getCountFromServer, addDoc, runTransaction, writeBatch, getDocs } from 'firebase/firestore';
 import Loading from '@/app/loading';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -113,23 +113,23 @@ function ProductCard({ product }: { product: any }) {
     <Card className="overflow-hidden">
       <CardHeader className="p-4">
         <div className="flex items-center justify-between">
-          <Link href={`/profile/${seller?.id}`} className="flex items-center gap-3 group">
+          <Link href={`/profile/${seller?.id}`} className="flex items-center gap-3 group min-w-0">
             <Avatar>
               <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
               <AvatarFallback>{seller?.name?.charAt(0) || 'S'}</AvatarFallback>
             </Avatar>
             <div className="grid gap-0.5">
               <div className="flex items-center gap-1">
-                <p className="font-semibold group-hover:underline">{seller?.name || 'Seller'}</p>
+                <p className="font-semibold group-hover:underline truncate">{seller?.name || 'Seller'}</p>
                 {seller?.verificationStatus === 'Verified' && (
-                  <BadgeCheck className="h-4 w-4 text-primary" />
+                  <BadgeCheck className="h-4 w-4 text-primary shrink-0" />
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">{product.state}, {product.country}</p>
+              <p className="text-xs text-muted-foreground truncate">{product.state}, {product.country}</p>
             </div>
           </Link>
            {user && user.uid !== seller?.id && (
-              <Button variant="outline" size="sm" onClick={handleFollow}>
+              <Button variant="outline" size="sm" onClick={handleFollow} className="ml-4 shrink-0">
                 <UserPlus className="mr-2 h-4 w-4" />
                 Follow
               </Button>
@@ -195,18 +195,56 @@ function ProductCard({ product }: { product: any }) {
 function WhoToFollow() {
     const firestore = useFirestore();
     const { user } = useAuth();
-    
-    const usersQuery = useMemoFirebase(() => {
-        if (!user) return null;
-        return query(
-          collection(firestore, 'users'), 
-          limit(10)
-        );
-    }, [firestore, user]);
+    const [usersToFollow, setUsersToFollow] = useState<any[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const { data: users, isLoading } = useCollection(usersQuery);
+    useEffect(() => {
+        const fetchUsers = async () => {
+            if (!user) {
+                setIsLoading(false);
+                return;
+            }
 
-    const filteredUsers = users?.filter(u => u.id !== user?.uid);
+            try {
+                // 1. Get IDs of users the current user is already following
+                const followingRef = collection(firestore, `users/${user.uid}/following`);
+                const followingSnap = await getDocs(followingRef);
+                const followingIds = followingSnap.docs.map(doc => doc.id);
+
+                // 2. Query for users, excluding the current user and those already followed
+                const usersToExclude = [user.uid, ...followingIds];
+                
+                let usersQuery = query(collection(firestore, 'users'), limit(10));
+                
+                // Firestore `not-in` queries are limited to 10 values. If we need to exclude more,
+                // we have to fetch and filter on the client.
+                if (usersToExclude.length > 0 && usersToExclude.length <= 10) {
+                     usersQuery = query(collection(firestore, 'users'), where('uid', 'not-in', usersToExclude), limit(10));
+                }
+                
+                const usersSnap = await getDocs(usersQuery);
+
+                let potentialUsers = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                // Client-side filter if usersToExclude was too large for the query
+                 if (usersToExclude.length > 10) {
+                     potentialUsers = potentialUsers.filter(u => !usersToExclude.includes(u.id));
+                 } else {
+                     potentialUsers = potentialUsers.filter(u => u.id !== user.uid);
+                 }
+
+
+                setUsersToFollow(potentialUsers.slice(0, 10));
+
+            } catch (error) {
+                console.error("Error fetching users to follow:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchUsers();
+    }, [user, firestore]);
 
     if (isLoading) {
         return (
@@ -221,8 +259,8 @@ function WhoToFollow() {
         )
     }
 
-    if (!filteredUsers || filteredUsers.length === 0) {
-        return null; // Don't render the component if there's no one to suggest
+    if (!usersToFollow || usersToFollow.length === 0) {
+        return null;
     }
 
     return (
@@ -230,7 +268,7 @@ function WhoToFollow() {
             <h2 className="text-lg font-semibold">Who to Follow</h2>
              <ScrollArea className="w-full whitespace-nowrap">
                 <div className="flex space-x-4 pb-4">
-                    {filteredUsers.map(u => (
+                    {usersToFollow.map(u => (
                         <Link key={u.id} href={`/profile/${u.id}`} className="block">
                             <Card className="min-w-[140px] hover:bg-accent transition-colors">
                                 <CardContent className="p-4 flex flex-col items-center text-center">
