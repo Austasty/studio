@@ -1,159 +1,166 @@
 /**
- * @fileoverview Firestore Security Rules for TrustMart Marketplace
- *
- * Core Philosophy:
- * This ruleset enforces a combination of user-ownership, role-based access (for admins),
- * and public read access with owner-only writes for certain collections. It prioritizes
- * authorization independence through data denormalization to avoid costly `get()` calls.
- *
- * Data Structure:
- * - /users/{userId}: Stores user profiles, secured with owner-only access.
- * - /products/{productId}: Stores product listings. Publicly readable but only writable by the seller.
- *   Includes a denormalized `sellerId` field for authorization and `sellerVerificationStatus`
- *   copied from the seller's user document to avoid extra reads during listing.
- * - /escrows/{escrowId}: Stores escrow transactions, readable and writable.
- * - /chats/{chatId}/messages/{messageId}: Stores chat messages, readable and writable.
- *   Each chat document assumed to have a `members` map of user IDs.
- * - /reviews/{reviewId}: Stores user reviews.
- * - /roles_admin/{userId}: Collection used to indicate admin roles.
- *
- * Key Security Decisions:
- * - User listing is implicitly denied (no `allow list` rule for `/users`).
- * - Public read access is granted for the `/products` collection to allow for open browsing.
- * - Admin roles are managed through document existence in `/roles_admin/{userId}`.
- * - Data validation is limited to authorization-critical fields for rapid prototyping.
- *
- * Denormalization for Authorization:
- * - The `sellerVerificationStatus` field is denormalized from the `/users/{userId}` document
- *   into the `/products/{productId}` document to enable efficient filtering of products
- *   based on seller verification status during `list` operations without requiring extra reads.
- * - Chat messages will assume existence of a `members` map in the chat document.
- *
- * Structural Segregation:
- * - No explicit structural segregation is used. All top-level collections are publicly accessible.
+ * @description This ruleset enforces a strict user-ownership model for user profiles, product ownership, and chat message access.
+ *   It also leverages denormalization to avoid costly `get()` operations within the security rules.
+ * @dataStructure
+ *   - /users/{userId}: Stores user profiles, accessible only to the user themselves.
+ *   - /products/{productId}: Stores product listings, with public read access and owner-only writes, based on the `sellerId` field. Includes denormalized `sellerVerificationStatus`.
+ *   - /escrows/{escrowId}: Stores escrow transactions. Write access is denied to all.
+ *   - /chats/{chatId}/messages/{messageId}: Stores chat messages. Requires a `members` map on the chat document.
+ *   - /reviews/{reviewId}: Stores user reviews. Write access is denied to all.
+ *   - /roles_admin/{userId}: Indicates admin roles. Only admins can manage this collection.
+ * @keySecurityDecisions
+ *   - Users can only read and write their own profile data.
+ *   - Products are publicly readable, but only the seller can create, update, or delete them.
+ *   - Escrow and Reviews writes are explicitly denied.
+ *   - Listing of users is disallowed.
+ * @denormalizationForAuthorization
+ *   - Products include a denormalized `sellerVerificationStatus` field from the seller's user document to enable filtering and authorization without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure user profiles with owner-only access.
+     * @description Defines if the current user is signed in.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the request is made by the owner of the resource.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the request is made by the owner of the resource and the resource exists.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Checks if the user is an admin.
+     */
+    function isAdmin() {
+        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * @description Enforces that the sellerId field in the request matches the authenticated user's ID.
+     */
+    function isValidProductOwner() {
+      return request.resource.data.sellerId == request.auth.uid;
+    }
+    
+    /***************** Users Collection *****************/
+
+    /**
+     * @description Manages access to user profiles.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user creates their own profile. request.auth.uid == userId
-     * @allow (get, update, delete) - Authenticated user accesses their own profile. request.auth.uid == userId
-     * @deny (create) - Authenticated user attempts to create a profile for another user. request.auth.uid != userId
-     * @deny (get, update, delete) - Authenticated user attempts to access another user's profile. request.auth.uid != userId
+     * @allow (get, list) User with ID 'user123' can read their own profile data.
+     * @allow (create) User with ID 'user123' can create their own profile if request.auth.uid == userId.
+     * @allow (update, delete) User with ID 'user123' can update/delete their own profile data.
+     * @deny (get, list) User with ID 'user456' cannot read profile data of user with ID 'user123'.
+     * @deny (create) User with ID 'user123' cannot create a profile with a different ID.
+     * @deny (update, delete) User with ID 'user456' cannot update/delete profile data of user with ID 'user123'.
      * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      //function
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      //read
       allow get: if isOwner(userId);
-      allow list: if false;
-      //write
+      allow list: if false; // Listing users is not allowed.
       allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isOwner(userId) && resource != null;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
     }
 
+    /***************** Products Collection *****************/
+
     /**
-     * @description Allow public read access to product listings, but restrict writes to the seller.
+     * @description Manages access to product listings.
      * @path /products/{productId}
-     * @allow (get, list) - Any user can view product listings.
-     * @allow (create) - Authenticated user creates a product with their user ID as the sellerId.
-     * @allow (update, delete) - Authenticated user updates or deletes their own product listing.
-     * @deny (create) - Authenticated user attempts to create a product with another user's ID as the sellerId.
-     * @deny (update, delete) - Authenticated user attempts to modify or delete another user's product listing.
-     * @principle Enforces owner-only writes while allowing public reads.
+     * @allow (get, list) Any user can read product listings.
+     * @allow (create) User with ID 'user123' can create a product listing with sellerId 'user123'.
+     * @allow (update, delete) User with ID 'user123' can update/delete their own product listing.
+     * @deny (create) User with ID 'user123' cannot create a product listing with a different sellerId.
+     * @deny (update, delete) User with ID 'user456' cannot update/delete product listing of user with ID 'user123'.
+     * @principle Enforces document ownership for writes and allows public reads.
      */
     match /products/{productId} {
-      function isOwner(sellerId) {
-        return request.auth.uid == sellerId;
-      }
-      //read
-      allow get, list: if true;
-      //write
-      allow create: if isOwner(request.resource.data.sellerId);
-      allow update: if isOwner(resource.data.sellerId) && resource != null;
-      allow delete: if isOwner(resource.data.sellerId) && resource != null;
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && isValidProductOwner();
+      allow update: if isSignedIn() && isExistingOwner(resource.data.sellerId);
+      allow delete: if isSignedIn() && isExistingOwner(resource.data.sellerId);
     }
 
+    /***************** Escrows Collection *****************/
+
     /**
-     * @description Secure escrow transactions. No specific access control is defined for this prototype.
+     * @description Manages access to escrow transactions.
      * @path /escrows/{escrowId}
-     * @allow (create, get, list, update, delete) - Any authenticated user can perform any operation.
-     * @principle Open access for prototyping.
+     * @deny All operations are denied.
+     * @principle Restricts all access to escrow data.
      */
     match /escrows/{escrowId} {
-       //read
-      allow get, list: if true;
-      //write
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource != null;
-      allow delete: if isSignedIn() && resource != null;
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
+    /***************** Chat Messages Collection *****************/
+
     /**
-     * @description Secure chat messages within a chat. Assumes the chat document has a `members` map.
+     * @description Manages access to chat messages within a specific chat.
+     *   Requires a `members` map on the chat document (e.g., `{userId1: true, userId2: true}`).
      * @path /chats/{chatId}/messages/{messageId}
-     * @allow (create) - Authenticated user can create a message if they are a member of the chat.
-     * @allow (get, list) - Authenticated user can read messages if they are a member of the chat.
-     * @allow (update, delete) - Authenticated user can update or delete if they are a member of the chat.
-     * @deny (create, get, list, update, delete) - If user is not part of the chat they cannot complete operations.
-     * @principle Restricts access to chat messages to members of the chat.
+     * @allow (get, list) User with ID 'user123' can read messages if they are a member of the chat (chat doc has members map).
+     * @allow (create) User with ID 'user123' can create a message if they are a member of the chat (chat doc has members map).
+     * @allow (update, delete) No updates or deletes allowed on chat messages
+     * @deny (get, list) User with ID 'user456' cannot read messages if they are not a member of the chat.
+     * @deny (create) User with ID 'user456' cannot create messages if they are not a member of the chat.
+     * @principle Enforces shared access based on chat membership.
      */
     match /chats/{chatId}/messages/{messageId} {
-      function isChatMember(chatId) {
-        return get(/databases/$(database)/documents/chats/$(chatId)).data.members[request.auth.uid] == true;
-      }
-      //read
-      allow get, list: if isChatMember(chatId);
-      //write
-      allow create: if isChatMember(chatId);
-      allow update: if isChatMember(chatId) && resource != null;
-      allow delete: if isChatMember(chatId) && resource != null;
+        allow get: if get(/databases/$(database)/documents/chats/$(chatId)).data.members[request.auth.uid] == true;
+        allow list: if get(/databases/$(database)/documents/chats/$(chatId)).data.members[request.auth.uid] == true;
+        allow create: if get(/databases/$(database)/documents/chats/$(chatId)).data.members[request.auth.uid] == true;
+        allow update: if false;
+        allow delete: if false;
     }
+
+    /***************** Reviews Collection *****************/
 
     /**
-     * @description Secure user reviews. No specific access control is defined for this prototype.
+     * @description Manages access to user reviews.
      * @path /reviews/{reviewId}
-     * @allow (create, get, list, update, delete) - Any authenticated user can perform any operation.
-     * @principle Open access for prototyping.
+     * @deny All operations are denied.
+     * @principle Restricts all access to review data.
      */
     match /reviews/{reviewId} {
-      //read
-      allow get, list: if true;
-      //write
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource != null;
-      allow delete: if isSignedIn() && resource != null;
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
-
-     /**
-      * @description Grant admin privileges based on document existence in /roles_admin/{userId}.
-      * @path /roles_admin/{userId}
-      * @allow (create, get, list, update, delete) - Only the user matching userId can create, read, update or delete
-      * @principle Uses document existence to grant admin privileges.
-      */
-     match /roles_admin/{userId} {
-        function isAdmin(userId) {
-            return request.auth.uid == userId;
+    
+        /***************** Admin Roles Collection *****************/
+        /**
+         * @description Manages access to admin role assignments.
+         * @path /roles_admin/{userId}
+         * @allow (get, list) Only admins can read the list of admins
+         * @allow (create, update, delete) Only admins can manage admin role assignments.
+         * @deny Non-admins cannot modify the roles_admin collection.
+         * @principle Only admins can manage other admins.
+         */
+        match /roles_admin/{userId} {
+            allow get, list: if isAdmin();
+            allow create, update, delete: if isAdmin();
         }
-       //read
-        allow get: if isAdmin(userId);
-        allow list: if false;
-       //write
-        allow create: if isAdmin(userId) && request.resource.data.id == userId;
-        allow update: if isAdmin(userId) && request.resource.data.id == resource.data.id;
-        allow delete: if isAdmin(userId) && resource != null;
-     }
-  }
-
-  //Global Helper Functions
-  function isSignedIn() {
-    return request.auth != null;
   }
 }
