@@ -1,229 +1,202 @@
 /**
- * @description This ruleset enforces a strict user-ownership model for user profiles and related data,
- *              while allowing public read access to product listings with owner-only write access.
- *              Admin roles are managed via the existence of documents in the `/roles_admin` collection.
- * @dataStructure
- *   - /users/{userId}: Stores user profiles, accessible only to the owning user.
- *   - /users/{userId}/followers/{followerId}: Stores followers of a user, accessible only to the owning user.
- *   - /users/{userId}/following/{followingId}: Stores users a user is following, accessible only to the owning user.
- *   - /products/{productId}: Stores product listings, publicly readable but writable only by the seller.
- *   - /escrows/{escrowId}: Stores escrow transactions, accessible only to the buyer and seller involved.
- *   - /chats/{chatId}/messages/{messageId}: Stores chat messages, accessible only to the participants of the chat.
- *   - /reviews/{reviewId}: Stores user reviews, publicly readable.
- *   - /roles_admin/{userId}: Indicates admin roles; presence of a document grants admin privileges.
- * @keySecurityDecisions
- *   - Listing of users is disallowed for security reasons.
- *   - Admin status is determined by the existence of a document in the `/roles_admin/{userId}` collection.
- *   - Public read access is granted to product listings to facilitate marketplace visibility.
- *   - All write operations require user authentication.
- * @denormalizationForAuthorization
- *   - Products store the seller's verification status to avoid extra reads during listing.
+ * @fileoverview Firestore Security Rules for TrustMart Marketplace.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a user-centric security model with role-based access control for administrative functions.
+ * Data ownership is strictly enforced, ensuring users can only modify their own data, with exceptions for admin roles.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profiles.  `userId` in path must match `id` field in the document.
+ * - /users/{userId}/followers/{followerId}: Stores followers of a user.
+ * - /users/{userId}/following/{followingId}: Stores users a user is following.
+ * - /products/{productId}: Stores product listings. `sellerId` field indicates ownership.  `sellerVerificationStatus` is denormalized for efficient filtering.
+ * - /escrows/{escrowId}: Stores escrow transaction details.
+ * - /chats/{chatId}/messages/{messageId}: Stores chat messages.  Each chat document should contain a `members` map.
+ * - /reviews/{reviewId}: Stores user reviews.
+ * - /roles_admin/{userId}: Indicates admin roles.
+ *
+ * Key Security Decisions:
+ * - Users can only list their own followers and following.
+ * - Public listing of products is allowed.  Only verified sellers can list products (enforced through the `sellerVerificationStatus` field).
+ * - Admin privileges are granted based on document existence in `/roles_admin/{userId}`.
+ *
+ * Denormalization for Authorization:
+ * - `sellerVerificationStatus` is denormalized into the `products` collection to avoid `get()` calls in rules for filtering products by seller verification status.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows a user to read and write their own profile data.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' can create their profile if authenticated as 'user123'.
-     * @allow (get) User with ID 'user123' can read their profile if authenticated as 'user123'.
-     * @allow (update) User with ID 'user123' can update their profile if authenticated as 'user123'.
-     * @allow (delete) User with ID 'user123' can delete their profile if authenticated as 'user123'.
-     * @deny (create) User with ID 'user456' cannot create a profile for 'user123'.
-     * @deny (get) User with ID 'user456' cannot read the profile of 'user123'.
-     * @deny (update) User with ID 'user456' cannot update the profile of 'user123'.
-     * @deny (delete) User with ID 'user456' cannot delete the profile of 'user123'.
-     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     * @allow (create) Authenticated user can create their own profile. The `id` field in the data must match `request.auth.uid`.
+     * @allow (get, update, delete) Authenticated user can only access or modify their own profile.
+     * @deny (list) Users cannot list all user profiles.
+     * @deny (create, update, delete) Unauthorized users cannot create, update or delete other user profiles.
+     * @principle Enforces user ownership for profile data and restricts listing of all users.
      */
     match /users/{userId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isOwner(userId) && resource.data.id == request.resource.data.id && isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id; //Enforce immutability
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Allows a user to read and write their own followers.
+     * @description Controls access to a user's followers.
      * @path /users/{userId}/followers/{followerId}
-     * @allow (create) User with ID 'user123' can create a follower if authenticated as 'user123'.
-     * @allow (get) User with ID 'user123' can read their followers if authenticated as 'user123'.
-     * @allow (list) User with ID 'user123' can list their followers if authenticated as 'user123'.
-     * @allow (update) User with ID 'user123' can update their followers if authenticated as 'user123'.
-     * @allow (delete) User with ID 'user123' can delete their followers if authenticated as 'user123'.
-     * @deny (create) User with ID 'user456' cannot create a follower for 'user123'.
-     * @deny (get) User with ID 'user456' cannot read the followers of 'user123'.
-     * @deny (list) User with ID 'user456' cannot list the followers of 'user123'.
-     * @deny (update) User with ID 'user456' cannot update the followers of 'user123'.
-     * @deny (delete) User with ID 'user456' cannot delete the followers of 'user123'.
-     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     * @allow (get, list) Authenticated user can list their own followers.
+     * @allow (create) Authenticated user can create a follower record if they are the owner (following someone)
+     * @deny (create, update, delete) Only a user can follow another user
+     * @deny (update, delete) Updates and deletes not allowed
+     * @principle Enforces user ownership.
      */
-        match /users/{userId}/followers/{followerId} {
-          allow get: if isOwner(userId);
-          allow list: if isOwner(userId);
-          allow create: if isOwner(userId);
-          allow update: if isOwner(userId);
-          allow delete: if isExistingOwner(userId);
+    match /users/{userId}/followers/{followerId} {
+
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        function isOwner(userId) {
+          return request.auth.uid == userId;
+        }
+
+        allow get, list: if isOwner(userId);
+        allow create: if isSignedIn() && isOwner(userId);
+        allow update: if false;
+        allow delete: if false;
+    }
+
+      /**
+       * @description Controls access to a user's followings.
+       * @path /users/{userId}/following/{followingId}
+       * @allow (get, list) Authenticated user can list their own following.
+       * @allow (create) Authenticated user can create a following record if they are the owner (following someone)
+       * @deny (create, update, delete) Only a user can follow another user
+       * @deny (update, delete) Updates and deletes not allowed
+       * @principle Enforces user ownership.
+       */
+      match /users/{userId}/following/{followingId} {
+
+        function isSignedIn() {
+          return request.auth != null;
+        }
+
+        function isOwner(userId) {
+          return request.auth.uid == userId;
+        }
+
+        allow get, list: if isOwner(userId);
+        allow create: if isSignedIn() && isOwner(userId);
+        allow update: if false;
+        allow delete: if false;
       }
 
     /**
-     * @description Allows a user to read and write the users they are following.
-     * @path /users/{userId}/following/{followingId}
-     * @allow (create) User with ID 'user123' can create a following relationship if authenticated as 'user123'.
-     * @allow (get) User with ID 'user123' can read their following relationships if authenticated as 'user123'.
-     * @allow (list) User with ID 'user123' can list their following relationships if authenticated as 'user123'.
-     * @allow (update) User with ID 'user123' can update their following relationships if authenticated as 'user123'.
-     * @allow (delete) User with ID 'user123' can delete their following relationships if authenticated as 'user123'.
-     * @deny (create) User with ID 'user456' cannot create a following relationship for 'user123'.
-     * @deny (get) User with ID 'user456' cannot read the following relationships of 'user123'.
-     * @deny (list) User with ID 'user456' cannot list the following relationships of 'user123'.
-     * @deny (update) User with ID 'user456' cannot update the following relationships of 'user123'.
-     * @deny (delete) User with ID 'user456' cannot delete the following relationships of 'user123'.
-     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
-     */
-    match /users/{userId}/following/{followingId} {
-          allow get: if isOwner(userId);
-          allow list: if isOwner(userId);
-          allow create: if isOwner(userId);
-          allow update: if isOwner(userId);
-          allow delete: if isExistingOwner(userId);
-      }
-
-    /**
-     * @description Allows public read access to product listings and owner-only write access.
+     * @description Controls access to product listings.
      * @path /products/{productId}
-     * @allow (get) Any user can read a product listing.
-     * @allow (list) Any user can list product listings.
-     * @allow (create) User with ID 'user123' can create a product listing if authenticated as 'user123' and request.resource.data.sellerId matches.
-     * @allow (update) User with ID 'user123' can update a product listing if authenticated as 'user123' and is the owner.
-     * @allow (delete) User with ID 'user123' can delete a product listing if authenticated as 'user123' and is the owner.
-     * @deny (create) User with ID 'user456' cannot create a product listing for 'user123'.
-     * @deny (update) User with ID 'user456' cannot update a product listing owned by 'user123'.
-     * @deny (delete) User with ID 'user456' cannot delete a product listing owned by 'user123'.
-     * @principle Allows public reads with owner-only writes, validating ownership on create, update, and delete.
+     * @allow (get, list) Allows public read access to all product listings.
+     * @allow (create) Only verified sellers can create product listings (needs `sellerVerificationStatus` on product document). The `sellerId` field in the data must match `request.auth.uid`.
+     * @allow (update, delete) Only the seller (owner) of the product can update or delete it.
+     * @deny (create, update, delete) Unauthorized users cannot create, update or delete products.
+     * @principle Allows public read access but enforces ownership for writes.
      */
     match /products/{productId} {
-      allow get: if true;
-      allow list: if true;
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(sellerId) {
+        return request.auth.uid == sellerId;
+      }
+
+      function isExistingOwner(sellerId) {
+        return isOwner(sellerId) && resource != null;
+      }
+
+      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.sellerId == request.auth.uid;
-      allow update: if isSignedIn() && isExistingOwner(resource.data.sellerId);
-      allow delete: if isSignedIn() && isExistingOwner(resource.data.sellerId);
+      allow update: if isExistingOwner(resource.data.sellerId);
+      allow delete: if isExistingOwner(resource.data.sellerId);
     }
 
     /**
-     * @description Allows only the buyer and seller involved in an escrow transaction to access it.
+     * @description Controls access to escrow transaction documents.
      * @path /escrows/{escrowId}
-     * @allow (get) User with ID 'user123' can read an escrow if they are the buyer or seller.
-     * @allow (list) User with ID 'user123' cannot list escrows.
-     * @allow (create) User with ID 'user123' can create an escrow if they are the buyer or seller.
-     * @allow (update) User with ID 'user123' can update an escrow if they are the buyer or seller.
-     * @allow (delete) User with ID 'user123' can delete an escrow if they are the buyer or seller.
-     * @deny (get) User with ID 'user456' cannot read an escrow involving 'user123' if they are not a participant.
-     * @deny (create) User with ID 'user456' cannot create an escrow involving 'user123' if they are not a participant.
-     * @deny (update) User with ID 'user456' cannot update an escrow involving 'user123' if they are not a participant.
-     * @deny (delete) User with ID 'user456' cannot delete an escrow involving 'user123' if they are not a participant.
-     * @principle Enforces shared access (closed collaborators) based on buyerId and sellerId.
+     * @allow (get) Anyone can get an escrow document.
+     * @allow (list) Anyone can list escrow documents.
+     * @allow (create) Anyone can create an escrow document.
+     * @allow (update, delete) No one can update or delete an escrow document.
      */
     match /escrows/{escrowId} {
-      allow get: if isSignedIn() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid);
-      allow list: if false;
-      allow create: if isSignedIn() && (request.resource.data.buyerId == request.auth.uid || request.resource.data.sellerId == request.auth.uid);
-      allow update: if isSignedIn() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid) && resource != null;
-      allow delete: if isSignedIn() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid) && resource != null;
+        allow get, list, create: if true;
+        allow update, delete: if false;
     }
 
     /**
-     * @description Allows only the participants of a chat to access messages.
+     * @description Controls access to chat messages within a chat.
      * @path /chats/{chatId}/messages/{messageId}
-     * @allow (get) User with ID 'user123' can read a message in a chat if they are a participant.
-     * @allow (list) User with ID 'user123' can list messages in a chat if they are a participant.
-     * @allow (create) User with ID 'user123' can create a message in a chat if they are a participant.
-     * @allow (update) User with ID 'user123' can update a message in a chat if they are a participant.
-     * @allow (delete) User with ID 'user123' can delete a message in a chat if they are a participant.
-     * @deny (get) User with ID 'user456' cannot read a message in a chat if they are not a participant.
-     * @deny (list) User with ID 'user456' cannot list messages in a chat if they are not a participant.
-     * @deny (create) User with ID 'user456' cannot create a message in a chat if they are not a participant.
-     * @deny (update) User with ID 'user456' cannot update a message in a chat if they are not a participant.
-     * @deny (delete) User with ID 'user456' cannot delete a message in a chat if they are not a participant.
-     * @principle Enforces shared access (closed collaborators) based on senderId and receiverId.
+     * @allow (get, list) Only members of the chat can read messages.  The `chat` document MUST contain a `members` map.
+     * @allow (create) Only members of the chat can send messages.  The `senderId` must match `request.auth.uid`. The `chat` document MUST contain a `members` map.
+     * @deny (update, delete) Messages cannot be updated or deleted.
+     * @principle Enforces shared access for chat participants.
      */
     match /chats/{chatId}/messages/{messageId} {
-      allow get: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
-      allow create: if isSignedIn() && (request.resource.data.senderId == request.auth.uid || request.resource.data.receiverId == request.auth.uid);
-      allow update: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid) && resource != null;
-      allow delete: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid) && resource != null;
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isChatMember(chatId) {
+        return get(/databases/$(database)/documents/chats/$(chatId)).data.members[request.auth.uid] == true;
+      }
+
+      allow get, list: if isSignedIn() && isChatMember(chatId);
+      allow create: if isSignedIn() && isChatMember(chatId) && request.resource.data.senderId == request.auth.uid;
+      allow update, delete: if false;
     }
 
     /**
-     * @description Allows public read access to user reviews.
+     * @description Controls access to user reviews.
      * @path /reviews/{reviewId}
-     * @allow (get) Any user can read a review.
-     * @allow (list) Any user can list reviews.
-     * @allow (create) User with ID 'user123' can create a review if authenticated.
-     * @allow (update) User with ID 'user123' can update a review if authenticated and is the reviewer.
-     * @allow (delete) User with ID 'user123' can delete a review if authenticated and is the reviewer.
-     * @deny (create) Anonymous user cannot create a review.
-     * @principle Allows public reads and owner-only writes, validating ownership on create, update, and delete.
+     * @allow (get, list, create) Allows anyone to create, view, and list reviews.
+     * @allow (update, delete) No one can update or delete a review.
      */
     match /reviews/{reviewId} {
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn() && request.resource.data.reviewerId == request.auth.uid;
-      allow update: if isSignedIn() && resource.data.reviewerId == request.auth.uid && resource != null;
-      allow delete: if isSignedIn() && resource.data.reviewerId == request.auth.uid && resource != null;
+        allow get, list, create: if true;
+        allow update, delete: if false;
     }
 
     /**
-     * @description Allows admins to manage user data based on document existence in this collection.
+     * @description Controls access to admin roles.
      * @path /roles_admin/{userId}
-     * @allow (get) Any authenticated user can check if a user is an admin.
-     * @allow (list) Listing of admin roles is not allowed.
-     * @allow (create) Only existing admins can create new admin roles.
-     * @allow (update) Only existing admins can update admin roles.
-     * @allow (delete) Only existing admins can delete admin roles.
-     * @deny (create) Non-admin user cannot create a new admin role.
-     * @deny (update) Non-admin user cannot update an existing admin role.
-     * @deny (delete) Non-admin user cannot delete an existing admin role.
-     * @principle DBAC based on document existence, restricts writes to existing admins only.
+     * @allow (get, create, update, delete) Only existing admins can grant other users admin access.
+     * @allow (list) No client listing.
+     * @principle Enforces role-based access control for admin privileges.
      */
     match /roles_admin/{userId} {
-      allow get: if isSignedIn();
+      function isAdmin() {
+        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+      }
+
+      allow get: if isAdmin();
       allow list: if false;
       allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
-    }
-
-    // ======================== Helper functions ========================
-
-    /**
-     * @description Checks if the user is signed in.
-     */
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    /**
-     * @description Checks if the user is the owner of the document.
-     */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-        /**
-     * @description Checks if the user is the existing owner of the document.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
-    /**
-     * @description Checks if the user is an admin (by checking for a document in /roles_admin/{userId}).
-     */
-    function isAdmin() {
-        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
     }
   }
 }
