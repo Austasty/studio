@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -17,9 +16,7 @@ import Loading from '@/app/loading';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import Link from 'next/link';
 
 const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
     <Button variant="ghost" size="icon" className="rounded-full" {...props}>
@@ -27,135 +24,6 @@ const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
         {children}
     </Button>
 )
-
-function ReviewDialog({ seller, sellerId, trigger }: { seller: any, sellerId: string, trigger: React.ReactNode }) {
-    const { toast } = useToast();
-    const firestore = useFirestore();
-    const { user: currentUser, isUserLoading } = useUser();
-    const [rating, setRating] = useState(0);
-    const [comment, setComment] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isOpen, setIsOpen] = useState(false);
-
-    const handleSubmitReview = async () => {
-        if (!currentUser || !seller) {
-            toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to leave a review.' });
-            return;
-        }
-        if (rating === 0) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Please select a star rating.' });
-            return;
-        }
-        if (comment.trim() === '') {
-            toast({ variant: 'destructive', title: 'Error', description: 'Please leave a comment.' });
-            return;
-        }
-        if (currentUser.uid === sellerId) {
-             toast({ variant: 'destructive', title: 'Error', description: 'You cannot review yourself.' });
-            return;
-        }
-
-        setIsSubmitting(true);
-
-        const reviewsRef = collection(firestore, 'reviews');
-        const sellerRef = doc(firestore, 'users', sellerId);
-
-        try {
-            // Use a transaction to update review and user rating atomically
-            await runTransaction(firestore, async (transaction) => {
-                const sellerDoc = await transaction.get(sellerRef);
-                if (!sellerDoc.exists()) {
-                    throw "Seller document does not exist!";
-                }
-
-                const oldRating = sellerDoc.data().rating || 0;
-                const oldReviewsCount = sellerDoc.data().reviews || 0;
-
-                const newReviewsCount = oldReviewsCount + 1;
-                const newRating = (oldRating * oldReviewsCount + rating) / newReviewsCount;
-                
-                transaction.update(sellerRef, { 
-                    rating: newRating,
-                    reviews: newReviewsCount
-                });
-
-                const newReviewRef = doc(reviewsRef);
-                transaction.set(newReviewRef, {
-                    revieweeId: sellerId,
-                    reviewerId: currentUser.uid,
-                    reviewerName: currentUser.displayName || 'Anonymous',
-                    reviewerProfilePicture: currentUser.photoURL || '',
-                    rating,
-                    comment,
-                    timestamp: serverTimestamp(),
-                });
-            });
-
-            toast({
-                title: 'Review Submitted!',
-                description: `Thank you for your feedback on ${seller.name}.`,
-            });
-            setIsOpen(false);
-            setRating(0);
-            setComment('');
-
-        } catch (error: any) {
-             const contextualError = new FirestorePermissionError({
-                operation: 'create',
-                path: reviewsRef.path,
-                requestResourceData: { rating, comment },
-            });
-            errorEmitter.emit('permission-error', contextualError);
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
-            <DialogTrigger asChild>{trigger}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Leave a review for {seller?.name || 'this seller'}</DialogTitle>
-                </DialogHeader>
-                <div className="py-4 space-y-4">
-                    <div className="space-y-2">
-                        <Label>Rating</Label>
-                        <div className="flex items-center gap-1">
-                            {[...Array(5)].map((_, index) => (
-                                <Star
-                                    key={index}
-                                    className={`w-8 h-8 cursor-pointer transition-colors ${index < rating ? 'text-amber-400 fill-amber-400' : 'text-gray-300 hover:text-amber-300'}`}
-                                    onClick={() => setRating(index + 1)}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="comment">Comment</Label>
-                        <Textarea 
-                            id="comment" 
-                            placeholder="Share your experience with this seller..."
-                            value={comment}
-                            onChange={(e) => setComment(e.target.value)}
-                            rows={4}
-                        />
-                    </div>
-                </div>
-                <DialogFooter>
-                    <DialogClose asChild>
-                        <Button variant="outline" disabled={isSubmitting}>Cancel</Button>
-                    </DialogClose>
-                    <Button onClick={handleSubmitReview} disabled={isSubmitting}>
-                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        Submit Review
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 
 function ProductCard({ product }: { product: any }) {
   const { toast } = useToast();
@@ -245,21 +113,21 @@ function ProductCard({ product }: { product: any }) {
     <Card className="overflow-hidden">
       <CardHeader className="p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <Link href={`/profile/${seller?.id}`} className="flex items-center gap-3 group">
             <Avatar>
               <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
               <AvatarFallback>{seller?.name?.charAt(0) || 'S'}</AvatarFallback>
             </Avatar>
             <div className="grid gap-0.5">
               <div className="flex items-center gap-1">
-                <p className="font-semibold">{seller?.name || 'Seller'}</p>
+                <p className="font-semibold group-hover:underline">{seller?.name || 'Seller'}</p>
                 {seller?.verificationStatus === 'Verified' && (
                   <BadgeCheck className="h-4 w-4 text-primary" />
                 )}
               </div>
               <p className="text-xs text-muted-foreground">{product.state}, {product.country}</p>
             </div>
-          </div>
+          </Link>
            {user && user.uid !== seller?.id && (
               <Button variant="outline" size="sm" onClick={handleFollow}>
                 <UserPlus className="mr-2 h-4 w-4" />
@@ -270,7 +138,7 @@ function ProductCard({ product }: { product: any }) {
       </CardHeader>
       <CardContent className="p-0">
         <div className="px-4 pb-2">
-            <p>{product.title}</p>
+            <p>{product.description}</p>
         </div>
         <div className="relative aspect-[4/3] w-full">
           <Image
@@ -278,7 +146,6 @@ function ProductCard({ product }: { product: any }) {
             alt={product.title}
             fill
             className="object-cover"
-            data-ai-hint="product image"
           />
         </div>
          <div className="flex justify-between items-center px-4 pt-2 text-xs text-muted-foreground">
@@ -318,11 +185,6 @@ function ProductCard({ product }: { product: any }) {
       <CardFooter className="p-2">
         <div className="flex w-full gap-2">
            <Button variant="secondary" className="flex-1" onClick={handleFeatureComingSoon}>Message Seller</Button>
-          <ReviewDialog 
-            seller={seller}
-            sellerId={product.sellerId}
-            trigger={<Button variant="secondary" className="flex-1">Leave a Review</Button>}
-          />
           <Button className="flex-1" onClick={() => handleBuyNow(product.id)}>Buy Now (Escrow)</Button>
         </div>
       </CardFooter>
@@ -369,17 +231,19 @@ function WhoToFollow() {
              <ScrollArea className="w-full whitespace-nowrap">
                 <div className="flex space-x-4 pb-4">
                     {filteredUsers.map(u => (
-                        <Card key={u.id} className="min-w-[140px]">
-                            <CardContent className="p-4 flex flex-col items-center text-center">
-                                <Avatar className="w-16 h-16 mb-2">
-                                    <AvatarImage src={u.profilePicture} alt={u.name} />
-                                    <AvatarFallback>{u.name?.charAt(0) || 'U'}</AvatarFallback>
-                                </Avatar>
-                                <p className="font-semibold text-sm truncate w-full">{u.name || 'User'}</p>
-                                <p className="text-xs text-muted-foreground truncate w-full">{u.country}</p>
-                                <Button size="sm" className="mt-3 w-full">Follow</Button>
-                            </CardContent>
-                        </Card>
+                        <Link key={u.id} href={`/profile/${u.id}`} className="block">
+                            <Card className="min-w-[140px] hover:bg-accent transition-colors">
+                                <CardContent className="p-4 flex flex-col items-center text-center">
+                                    <Avatar className="w-16 h-16 mb-2">
+                                        <AvatarImage src={u.profilePicture} alt={u.name} />
+                                        <AvatarFallback>{u.name?.charAt(0) || 'U'}</AvatarFallback>
+                                    </Avatar>
+                                    <p className="font-semibold text-sm truncate w-full">{u.name || 'User'}</p>
+                                    <p className="text-xs text-muted-foreground truncate w-full">{u.country}</p>
+                                    <Button size="sm" className="mt-3 w-full">View Profile</Button>
+                                </CardContent>
+                            </Card>
+                        </Link>
                     ))}
                 </div>
                 <ScrollBar orientation="horizontal" />
@@ -418,5 +282,3 @@ export default function HomePage() {
     </div>
   );
 }
-
-    

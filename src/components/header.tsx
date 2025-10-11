@@ -5,17 +5,20 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Icons } from './icons';
+import { useUser } from '@/firebase';
 
-const navItems = [
-  { href: '/home', icon: Home, label: 'Home' },
-  { href: '/post', icon: PlusSquare, label: 'Post' },
-  { href: '/chat', icon: MessageSquare, label: 'Chat' },
-  { href: '/notifications', icon: Bell, label: 'Notifications' },
-  { href: '/profile', icon: User, label: 'Profile' },
-];
 
 export default function Header() {
   const pathname = usePathname();
+  const { user } = useUser();
+
+  const navItems = [
+    { href: '/home', icon: Home, label: 'Home' },
+    { href: '/post', icon: PlusSquare, label: 'Post' },
+    { href: '/chat', icon: MessageSquare, label: 'Chat' },
+    { href: '/notifications', icon: Bell, label: 'Notifications' },
+    { href: `/profile/${user?.uid}`, icon: User, label: 'Profile' },
+  ];
 
   return (
     <header className="fixed top-0 left-0 right-0 bg-card border-b z-50 shadow-sm">
@@ -36,7 +39,8 @@ export default function Header() {
                         href={item.href}
                         className={cn(
                             'flex items-center justify-center h-full px-2 text-sm font-medium w-full',
-                            pathname === item.href
+                             // Special handling for dynamic profile route
+                            (pathname === item.href || (item.label === 'Profile' && pathname.startsWith('/profile/')))
                             ? 'text-primary border-b-2 border-primary'
                             : 'text-muted-foreground'
                         )}
@@ -54,7 +58,8 @@ export default function Header() {
                 href={item.href}
                 className={cn(
                     'flex items-center justify-center h-full px-4 text-sm font-medium',
-                    pathname === item.href
+                    // Special handling for dynamic profile route
+                    (pathname === item.href || (item.label === 'Profile' && pathname.startsWith('/profile/')))
                     ? 'text-primary border-b-2 border-primary'
                     : 'text-muted-foreground hover:text-primary'
                 )}
