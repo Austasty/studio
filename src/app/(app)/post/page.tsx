@@ -12,8 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth, useDoc, useFirestore, useMemoFirebase, useStorage } from '@/firebase';
 import { addDoc, collection, doc, serverTimestamp } from 'firebase/firestore';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
@@ -55,7 +57,9 @@ export default function PostPage() {
   const router = useRouter();
   const auth = useAuth();
   const firestore = useFirestore();
+  const storage = useStorage();
   const { toast } = useToast();
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -97,57 +101,78 @@ export default function PostPage() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      const newPreviews = files.map(file => URL.createObjectURL(file));
-      setImagePreviews(prev => [...prev, ...newPreviews].slice(0, 5)); // Limit to 5 images
+      const currentFiles = [...imageFiles, ...files].slice(0, 5);
+      setImageFiles(currentFiles);
+      
+      const previews = currentFiles.map(file => URL.createObjectURL(file));
+      setImagePreviews(previews);
     }
   };
 
   const removeImage = (index: number) => {
+    setImageFiles(prev => prev.filter((_, i) => i !== index));
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
+  
+  const uploadImages = async (files: File[]): Promise<string[]> => {
+    const uploadPromises = files.map(async (file) => {
+      const storageRef = ref(storage, `products/${uuidv4()}-${file.name}`);
+      await uploadBytes(storageRef, file);
+      return getDownloadURL(storageRef);
+    });
+
+    return Promise.all(uploadPromises);
+  };
+
 
   const onSubmit = async (data: PostFormValues) => {
     if (!auth.currentUser || !userProfile) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to post.' });
       return;
     }
-    if (imagePreviews.length === 0) {
+    if (imageFiles.length === 0) {
         toast({ variant: 'destructive', title: 'Error', description: 'Please upload at least one image.' });
         return;
     }
 
     setIsSubmitting(true);
 
-    const imageUrls = imagePreviews;
+    try {
+        const imageUrls = await uploadImages(imageFiles);
 
-    const productData = {
-      ...data,
-      country: userProfile.country,
-      sellerId: auth.currentUser.uid,
-      imageUrls: imageUrls,
-      createdAt: serverTimestamp(),
-    };
+        const productData = {
+          ...data,
+          country: userProfile.country,
+          sellerId: auth.currentUser.uid,
+          imageUrls: imageUrls,
+          createdAt: serverTimestamp(),
+        };
 
-    const productsCollectionRef = collection(firestore, 'products');
-    addDoc(productsCollectionRef, productData)
-      .then(() => {
+        const productsCollectionRef = collection(firestore, 'products');
+        await addDoc(productsCollectionRef, productData);
+        
         toast({
-          title: 'Post Created!',
-          description: 'Your item has been successfully listed for sale.',
+            title: 'Post Created!',
+            description: 'Your item has been successfully listed for sale.',
         });
         router.push('/home');
-      })
-      .catch((error) => {
+
+    } catch (error) {
+        console.error("Error creating post:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Upload Failed',
+            description: 'Could not upload images or create post. Please try again.',
+        });
         const contextualError = new FirestorePermissionError({
-          operation: 'create',
-          path: productsCollectionRef.path,
-          requestResourceData: productData,
+            operation: 'create',
+            path: collection(firestore, 'products').path,
+            requestResourceData: data,
         });
         errorEmitter.emit('permission-error', contextualError);
-      })
-      .finally(() => {
+    } finally {
         setIsSubmitting(false);
-      });
+    }
   };
 
   return (
