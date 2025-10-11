@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -13,40 +13,6 @@ import { BadgeCheck, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Loading from '@/app/loading';
 
-// Mock data for products until Firestore is fully integrated on the home page
-const productsMock: any = {
-  prod1: {
-    id: "prod1",
-    sellerId: "seller1",
-    name: 'Vintage Leather Jacket',
-    price: 75,
-    imageUrl: 'https://picsum.photos/seed/p1/600/400',
-    imageHint: 'leather jacket'
-  },
-  prod2: {
-    id: "prod2",
-    sellerId: "seller2",
-    name: 'Modern Bookshelf',
-    price: 120,
-    imageUrl: 'https://picsum.photos/seed/p2/600/400',
-    imageHint: 'bookshelf'
-  }
-};
-
-// Mock data for sellers
-const sellersMock: any = {
-  seller1: {
-    name: 'Jane Doe',
-    avatarUrl: 'https://picsum.photos/seed/1/40/40',
-    isVerified: true
-  },
-  seller2: {
-    name: 'John Smith',
-    avatarUrl: 'https://picsum.photos/seed/2/40/40',
-    isVerified: false
-  }
-}
-
 export default function EscrowPage() {
   const { productId } = useParams();
   const router = useRouter();
@@ -55,18 +21,11 @@ export default function EscrowPage() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // In a real app, you would fetch product and seller data based on productId.
-  // We use useDoc for live data, but fall back to mock data for demonstration.
-  
   const productRef = useMemoFirebase(() => typeof productId === 'string' ? doc(firestore, 'products', productId) : null, [productId, firestore]);
-  const { data: productData, isLoading: isProductLoading } = useDoc(productRef);
+  const { data: product, isLoading: isProductLoading } = useDoc(productRef);
   
-  const product = productData || productsMock[productId as string];
-
   const sellerRef = useMemoFirebase(() => product ? doc(firestore, 'users', product.sellerId) : null, [product, firestore]);
-  const { data: sellerData, isLoading: isSellerLoading } = useDoc(sellerRef);
-
-  const seller = sellerData || sellersMock[product?.sellerId];
+  const { data: seller, isLoading: isSellerLoading } = useDoc(sellerRef);
   
   const handleConfirmPurchase = async () => {
     if (!user) {
@@ -145,10 +104,10 @@ export default function EscrowPage() {
           <CardContent className="space-y-6">
             <div className="flex items-center gap-4 p-4 rounded-lg border">
                 <div className="relative w-24 h-24 rounded-md overflow-hidden">
-                    <Image src={product.imageUrl} alt={product.name} fill className="object-cover" />
+                    <Image src={product.imageUrls[0]} alt={product.title} fill className="object-cover" />
                 </div>
                 <div className="flex-1">
-                    <p className="font-semibold text-lg">{product.name}</p>
+                    <p className="font-semibold text-lg">{product.title}</p>
                     <p className="text-2xl font-bold text-primary">${product.price.toFixed(2)}</p>
                 </div>
             </div>
@@ -157,13 +116,13 @@ export default function EscrowPage() {
                 <h3 className="font-semibold">Seller Information</h3>
                 <div className="flex items-center gap-3 p-3 rounded-lg border bg-background">
                   <Avatar>
-                    <AvatarImage src={seller?.avatarUrl} alt={seller?.name} />
-                    <AvatarFallback>{seller?.name?.charAt(0)}</AvatarFallback>
+                    <AvatarImage src={seller?.profilePicture} alt={seller?.name} />
+                    <AvatarFallback>{seller?.name?.charAt(0) || seller?.email?.charAt(0)}</AvatarFallback>
                   </Avatar>
                   <div className="grid gap-0.5">
                     <div className="flex items-center gap-1">
-                      <p className="font-semibold">{seller?.name}</p>
-                      {seller?.isVerified && (
+                      <p className="font-semibold">{seller?.name || seller?.email}</p>
+                      {seller?.verificationStatus === 'Verified' && (
                         <BadgeCheck className="h-4 w-4 text-primary" />
                       )}
                     </div>
