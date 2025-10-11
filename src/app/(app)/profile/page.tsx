@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { BadgeCheck, Camera, Star, PlusCircle, Edit, LogOut, Loader2 } from 'lucide-react';
+import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -16,29 +16,11 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useAuth, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { doc, updateDoc } from 'firebase/firestore';
+import { collection, doc, query, where, updateDoc } from 'firebase/firestore';
 import Loading from '@/app/loading';
-
-
-const products = [
-  {
-    id: 1,
-    name: 'Vintage Leather Jacket',
-    price: 75,
-    imageUrl: 'https://picsum.photos/seed/p1/600/400',
-    imageHint: 'leather jacket'
-  },
-  {
-    id: 3,
-    name: 'Old Camera',
-    price: 250,
-    imageUrl: 'https://picsum.photos/seed/p3/600/400',
-    imageHint: 'camera'
-  },
-];
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }).optional(),
@@ -57,6 +39,12 @@ export default function ProfilePage() {
   const userRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc(userRef);
 
+  const userProductsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'products'), where('sellerId', '==', user.uid));
+  }, [user, firestore]);
+  const { data: products, isLoading: areProductsLoading } = useCollection(userProductsQuery);
+
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -64,7 +52,7 @@ export default function ProfilePage() {
   const profileImageInputRef = useRef<HTMLInputElement>(null);
   
   const [coverUrl, setCoverUrl] = useState('https://picsum.photos/seed/cover1/1200/400');
-  const [avatarUrl, setAvatarUrl] = useState('https://picsum.photos/seed/1/128/128');
+  const [avatarUrl, setAvatarUrl] = useState(userProfile?.profilePicture || 'https://picsum.photos/seed/1/128/128');
 
 
   const form = useForm<ProfileFormValues>({
@@ -117,21 +105,33 @@ export default function ProfilePage() {
     });
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, imageType: 'cover' | 'profile') => {
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>, imageType: 'cover' | 'profile') => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (file && userRef) {
       const imageUrl = URL.createObjectURL(file);
       if (imageType === 'cover') {
         setCoverUrl(imageUrl);
-        toast({ title: 'Cover photo updated.' });
+        // Here you would upload to Firebase Storage and then update the user doc
+        // For now, we'll just update the state
+        // await updateDoc(userRef, { coverPicture: 'new_storage_url' });
+        toast({ title: 'Cover photo updated locally.' });
       } else {
         setAvatarUrl(imageUrl);
-        toast({ title: 'Profile picture updated.' });
+        // Here you would upload to Firebase Storage and then update the user doc
+        try {
+            // This is a placeholder for file upload logic.
+            // In a real app, you'd upload the file to Firebase Storage and get a URL.
+            // For now, we'll just update the state and the doc with the temp URL.
+            await updateDoc(userRef, { profilePicture: imageUrl });
+            toast({ title: 'Profile picture updated.' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+        }
       }
     }
   };
 
-  const isLoading = isUserLoading || isProfileLoading;
+  const isLoading = isUserLoading || isProfileLoading || areProductsLoading;
 
   if (isLoading) {
     return <Loading />;
@@ -140,6 +140,7 @@ export default function ProfilePage() {
   const displayName = userProfile?.name || user?.email || 'User';
   const displayBio = userProfile?.bio || 'No bio yet.';
   const displayAvatar = userProfile?.profilePicture || avatarUrl;
+  const currencySymbol = userProfile?.country === 'Nigeria' ? '₦' : userProfile?.country === 'United Kingdom' ? '£' : '$';
 
   return (
     <div className="bg-secondary/50 min-h-full">
@@ -276,17 +277,21 @@ export default function ProfilePage() {
                 <TabsTrigger value="reviews">Reviews</TabsTrigger>
               </TabsList>
               <TabsContent value="posts" className='p-4 bg-secondary/50'>
-                <div className="grid grid-cols-2 gap-4">
-                    {products.map(product => (
-                        <Card key={product.id}>
-                            <Image src={product.imageUrl} alt={product.name} width={400} height={300} className='aspect-[4/3] object-cover rounded-t-lg' data-ai-hint={product.imageHint} />
-                            <div className='p-2'>
-                                <p className='font-semibold'>{product.name}</p>
-                                <p className='text-sm text-primary font-bold'>${product.price}</p>
-                            </div>
-                        </Card>
-                    ))}
-                </div>
+                {products && products.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-4">
+                        {products.map(product => (
+                            <Card key={product.id}>
+                                <Image src={product.imageUrls[0]} alt={product.title} width={400} height={300} className='aspect-[4/3] object-cover rounded-t-lg' data-ai-hint="product image" />
+                                <div className='p-2'>
+                                    <p className='font-semibold truncate'>{product.title}</p>
+                                    <p className='text-sm text-primary font-bold'>{currencySymbol}{product.price.toFixed(2)}</p>
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-center text-muted-foreground py-8">You haven't posted any items yet.</p>
+                )}
               </TabsContent>
               <TabsContent value="reviews" className='p-4 bg-secondary/50'>
                 <p className="text-center text-muted-foreground">No reviews yet.</p>
