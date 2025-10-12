@@ -2,34 +2,50 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    match /users/{userId} {
-      allow read, write: if request.auth.uid == userId;
-      allow list: if request.auth != null;
 
+    // Users
+    match /users/{userId} {
+      // Any authenticated user can view a user's public profile.
+      allow get, list: if request.auth != null;
+      // A user can only create, update, or delete their own profile.
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Follow/Followers Subcollections
       match /followers/{followerId} {
-        allow read: if request.auth != null;
+        allow read, write: if request.auth != null && request.auth.uid == followerId;
       }
-      
-      match /following/{followedUserId} {
-        allow read: if request.auth != null;
-        allow write: if request.auth.uid == userId;
+      match /following/{followedId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
-    
+
+    // Products
     match /products/{productId} {
-      allow read, list: if request.auth != null;
-      allow write: if request.auth.uid == resource.data.sellerId;
+      // Anyone can read product listings.
+      allow get, list: if true;
+      // Only authenticated users can create products.
+      allow create: if request.auth != null;
+      // A user can only update or delete their own products.
+      // The resource.data.sellerId must match the user's UID.
+      allow update, delete: if request.auth != null && request.auth.uid == resource.data.sellerId;
     }
-    
+
+    // Escrow
     match /escrows/{escrowId} {
-      allow create: if request.auth.uid == request.resource.data.buyerId;
-      allow read: if request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId;
+        // Authenticated users can create escrows
+        allow create: if request.auth != null;
+        // Only the buyer or seller involved can read or update an escrow document.
+        allow read, update: if request.auth != null && (request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId);
+        // Deletion is typically handled by backend processes, not directly by users.
+        allow delete: if false;
     }
-    
-    // Allow basic read/write access for authenticated users during development
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    // Reviews
+    match /reviews/{reviewId} {
+        // Anyone can read reviews
+        allow get, list: if true;
+        // Only authenticated users who are NOT the person being reviewed can create a review
+        allow create: if request.auth != null && request.auth.uid != request.resource.data.revieweeId;
     }
   }
 }
