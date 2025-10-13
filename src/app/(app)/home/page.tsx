@@ -4,16 +4,14 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { BadgeCheck, MessageCircle, ThumbsUp, Share2, Heart, Laugh, Angry, Frown, Annoyed, Loader2, UserPlus, Star, MoreVertical, Edit, Trash2 } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { BadgeCheck, MessageCircle, ThumbsUp, Share2, MoreVertical, Edit, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase, useStorage } from '@/firebase';
-import { collection, doc, query, where, limit, setDoc, serverTimestamp, getDoc, updateDoc, increment, getCountFromServer, addDoc, runTransaction, writeBatch, getDocs, deleteDoc } from 'firebase/firestore';
+import { collection, doc, query, limit, writeBatch, serverTimestamp, getDoc, increment, getDocs, deleteDoc } from 'firebase/firestore';
 import { deleteObject, ref } from 'firebase/storage';
 import Loading from '@/app/loading';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -21,20 +19,12 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 
-const ReactionButton = ({ icon: Icon, color, children, ...props }: any) => (
-    <Button variant="ghost" size="icon" className="rounded-full" {...props}>
-        <Icon className={cn("w-7 h-7 transition-transform hover:scale-125", color)} />
-        {children}
-    </Button>
-)
-
 function ProductCard({ product }: { product: any }) {
   const { toast } = useToast();
   const router = useRouter();
   const firestore = useFirestore();
   const storage = useStorage();
   const { user } = useAuth();
-  const [liked, setLiked] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
@@ -59,14 +49,12 @@ function ProductCard({ product }: { product: any }) {
 
     setIsDeleting(true);
     try {
-        // Delete images from Firebase Storage
         const imageDeletePromises = product.imageUrls.map((url: string) => {
             const imageRef = ref(storage, url);
             return deleteObject(imageRef);
         });
         await Promise.all(imageDeletePromises);
 
-        // Delete product document from Firestore
         await deleteDoc(doc(firestore, 'products', product.id));
 
         toast({ title: 'Success', description: 'Product has been deleted.' });
@@ -202,31 +190,12 @@ function ProductCard({ product }: { product: any }) {
               className="object-cover"
             />
           </div>
-           <div className="flex justify-between items-center px-4 pt-2 text-xs text-muted-foreground">
-              <div>{product.likes || 0} Likes</div>
-              <div>{product.comments || 0} Comments</div>
-           </div>
         </CardContent>
          <div className="p-2 border-t border-b flex justify-around">
-            <Popover>
-              <PopoverTrigger asChild>
-                   <Button variant="ghost" className="flex-1" onClick={() => setLiked(liked === product.id ? null : product.id)}>
-                      <ThumbsUp className={cn("mr-2 h-5 w-5", liked === product.id && "text-primary fill-primary")} />
-                     Like
-                  </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-1 rounded-full">
-                  <div className="flex items-center gap-1">
-                      <ReactionButton icon={ThumbsUp} color="text-primary" onClick={handleFeatureComingSoon}/>
-                      <ReactionButton icon={Heart} color="text-red-500" onClick={handleFeatureComingSoon}/>
-                      <ReactionButton icon={Laugh} color="text-yellow-500" onClick={handleFeatureComingSoon}/>
-                      <ReactionButton icon={Annoyed} color="text-orange-500" onClick={handleFeatureComingSoon}/>
-                      <ReactionButton icon={Frown} color="text-yellow-500" onClick={handleFeatureComingSoon}/>
-                      <ReactionButton icon={Angry} color="text-red-700" onClick={handleFeatureComingSoon}/>
-                  </div>
-              </PopoverContent>
-            </Popover>
-
+            <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
+              <ThumbsUp className="mr-2 h-5 w-5" />
+              Like
+            </Button>
             <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
               <MessageCircle className="mr-2 h-5 w-5" />
               Comment
@@ -279,13 +248,11 @@ function WhoToFollow() {
             }
             setIsLoading(true);
             try {
-                // 1. Get IDs of users the current user is already following
                 const followingRef = collection(firestore, `users/${user.uid}/following`);
                 const followingSnap = await getDocs(followingRef);
                 const followingIds = followingSnap.docs.map(doc => doc.id);
                 const usersToExclude = [user.uid, ...followingIds];
 
-                // 2. Get a list of potential users
                 const usersQuery = query(collection(firestore, 'users'), limit(20));
                 const usersSnap = await getDocs(usersQuery);
                 const potentialUsers = usersSnap.docs
