@@ -1,10 +1,11 @@
+
 'use client';
 
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { BadgeCheck, MessageCircle, ThumbsUp, Share2, MoreVertical, Edit, Trash2, UserPlus, Loader2 } from 'lucide-react';
+import { BadgeCheck, MoreVertical, Edit, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -191,21 +192,7 @@ function ProductCard({ product }: { product: any }) {
             />
           </div>
         </CardContent>
-         <div className="p-2 border-t border-b flex justify-around">
-            <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
-              <ThumbsUp className="mr-2 h-5 w-5" />
-              Like
-            </Button>
-            <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
-              <MessageCircle className="mr-2 h-5 w-5" />
-              Comment
-            </Button>
-            <Button variant="ghost" className="flex-1" onClick={handleFeatureComingSoon}>
-              <Share2 className="mr-2 h-5 w-5" />
-              Share
-            </Button>
-         </div>
-        <CardFooter className="p-2">
+        <CardFooter className="p-2 border-t">
           <div className="flex w-full gap-2">
              <Button variant="secondary" className="flex-1" onClick={handleFeatureComingSoon}>Message Seller</Button>
             <Button className="flex-1" onClick={() => handleBuyNow(product.id)}>Buy Now (Escrow)</Button>
