@@ -304,8 +304,9 @@ function WhoToFollow() {
 
 export default function HomePage() {
   const firestore = useFirestore();
-  const productsQuery = useMemoFirebase(() => query(collection(firestore, 'products'), limit(20)), [firestore]);
-  const { data: products, isLoading } = useCollection(productsQuery);
+  // We are not fetching products anymore.
+  const products: any[] = [];
+  const isLoading = false;
 
   if (isLoading) {
     return <Loading />;
