@@ -394,7 +394,7 @@ export default function PostPage() {
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select Local Govt." />
-                                            </Trigger>
+                                            </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
                                             {localGovernments.map(lg => <SelectItem key={lg} value={lg}>{lg}</SelectItem>)}
@@ -422,5 +422,3 @@ export default function PostPage() {
     </div>
   );
 }
-
-    
