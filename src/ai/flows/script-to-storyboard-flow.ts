@@ -70,7 +70,9 @@ const scriptToStoryboardFlow = ai.defineFlow(
 
       return {
         ...scene,
-        imageDataUri: media.url || '',
+        // imageDataUri: media.url || '',
+        imageDataUri: media?.url ?? '',
+
       };
     });
 
