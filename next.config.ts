@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: '100mb', // Increase body size limit for large video uploads
-      timeout: 300, // Increase timeout to 5 minutes for video processing
+      // timeout: 300,  Increase timeout to 5 minutes for video processing
     }
   }
 };
