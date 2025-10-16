@@ -221,87 +221,6 @@ function ProductCard({ product }: { product: any }) {
   );
 }
 
-function WhoToFollow() {
-    const firestore = useFirestore();
-    const { user } = useAuth();
-    const [usersToFollow, setUsersToFollow] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        const fetchUsers = async () => {
-            if (!user) {
-                setIsLoading(false);
-                return;
-            }
-            setIsLoading(true);
-            try {
-                const followingRef = collection(firestore, `users/${user.uid}/following`);
-                const followingSnap = await getDocs(followingRef);
-                const followingIds = followingSnap.docs.map(doc => doc.id);
-                const usersToExclude = [user.uid, ...followingIds];
-
-                const usersQuery = query(collection(firestore, 'users'), limit(20));
-                const usersSnap = await getDocs(usersQuery);
-                const potentialUsers = usersSnap.docs
-                    .map(doc => ({ id: doc.id, ...doc.data() }))
-                    .filter(u => !usersToExclude.includes(u.id));
-
-                setUsersToFollow(potentialUsers.slice(0, 10));
-
-            } catch (error) {
-                console.error("Error fetching users to follow:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchUsers();
-    }, [user, firestore]);
-
-    if (isLoading) {
-        return (
-            <div className="space-y-2">
-                 <div className="h-5 w-32 bg-muted rounded animate-pulse"></div>
-                 <div className="flex space-x-4">
-                    {[...Array(5)].map((_, i) => (
-                        <div key={i} className="min-w-[140px] h-[160px] bg-muted rounded-lg animate-pulse"></div>
-                    ))}
-                 </div>
-            </div>
-        )
-    }
-
-    if (!usersToFollow || usersToFollow.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="space-y-3">
-            <h2 className="text-lg font-semibold">Who to Follow</h2>
-             <ScrollArea className="w-full whitespace-nowrap">
-                <div className="flex space-x-4 pb-4">
-                    {usersToFollow.map(u => (
-                        <Link key={u.id} href={`/profile/${u.id}`} className="block">
-                            <Card className="min-w-[140px] hover:bg-accent transition-colors">
-                                <CardContent className="p-4 flex flex-col items-center text-center">
-                                    <Avatar className="w-16 h-16 mb-2">
-                                        <AvatarImage src={u.profilePicture} alt={u.name} />
-                                        <AvatarFallback>{u.name?.charAt(0) || 'U'}</AvatarFallback>
-                                    </Avatar>
-                                    <p className="font-semibold text-sm truncate w-full">{u.name || 'User'}</p>
-                                    <p className="text-xs text-muted-foreground truncate w-full">{u.country}</p>
-                                    <Button size="sm" className="mt-3 w-full">View Profile</Button>
-                                </CardContent>
-                            </Card>
-                        </Link>
-                    ))}
-                </div>
-                <ScrollBar orientation="horizontal" />
-            </ScrollArea>
-        </div>
-    )
-}
-
 export default function HomePage() {
   const firestore = useFirestore();
   // We are not fetching products anymore.
@@ -316,7 +235,6 @@ export default function HomePage() {
     <div className="bg-secondary/50 min-h-screen">
       <div className="container mx-auto max-w-2xl py-4">
         <div className="space-y-4">
-          <WhoToFollow />
           {products && products.length > 0 ? (
             products.map((product) => (
               <ProductCard key={product.id} product={product} />
