@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2, Users, MoreVertical, Trash2 } from 'lucide-react';
+import { BadgeCheck, Camera, Star, Edit, LogOut, Loader2, MoreVertical, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -22,7 +22,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useAuth, useCollection, useDoc, useFirestore, useUser, useMemoFirebase, useStorage } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useParams, useRouter } from 'next/navigation';
-import { collection, doc, query, where, updateDoc, getCountFromServer, runTransaction, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, doc, query, where, updateDoc, runTransaction, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { ref, deleteObject } from 'firebase/storage';
 import Loading from '@/app/loading';
 import ReviewCard, { type Review } from '@/components/review-card';
@@ -261,10 +261,6 @@ export default function ProfilePage() {
   const userRef = useMemoFirebase(() => userId ? doc(firestore, 'users', userId) : null, [userId, firestore]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc(userRef);
   
-  const [followerCount, setFollowerCount] = useState(0);
-  const [followingCount, setFollowingCount] = useState(0);
-  const [isCountsLoading, setIsCountsLoading] = useState(true);
-
   const userProductsQuery = useMemoFirebase(() => {
     if (!userId) return null;
     return query(collection(firestore, 'products'), where('sellerId', '==', userId));
@@ -304,34 +300,6 @@ export default function ProfilePage() {
       setCoverUrl(userProfile.coverPicture || '');
     }
   }, [userProfile, form]);
-  
-  useEffect(() => {
-      if (!userId) return;
-      
-      const fetchFollowCounts = async () => {
-          setIsCountsLoading(true);
-          try {
-              if (userId) {
-                const followersRef = collection(firestore, `users/${userId}/followers`);
-                const followingRef = collection(firestore, `users/${userId}/following`);
-
-                const followersSnap = await getCountFromServer(followersRef);
-                const followingSnap = await getCountFromServer(followingRef);
-                
-                setFollowerCount(followersSnap.data().count);
-                setFollowingCount(followingSnap.data().count);
-              }
-          } catch (error) {
-              console.error("Failed to fetch follow counts:", error);
-              toast({ variant: 'destructive', title: 'Error', description: 'Could not load follower counts.' });
-          } finally {
-              setIsCountsLoading(false);
-          }
-      };
-      
-      fetchFollowCounts();
-  }, [userId, firestore, toast]);
-
   
   const handleLogout = async () => {
     try {
@@ -400,7 +368,7 @@ export default function ProfilePage() {
     }
   };
 
-  const isLoading = isUserLoading || isProfileLoading || areProductsLoading || isCountsLoading || areReviewsLoading;
+  const isLoading = isUserLoading || isProfileLoading || areProductsLoading || areReviewsLoading;
 
   if (isLoading) {
     return <Loading />;
@@ -557,15 +525,6 @@ export default function ProfilePage() {
                         <span className='font-semibold text-foreground'>{userProfile?.rating?.toFixed(1) || 0}</span>
                         ({userProfile?.reviews || 0} reviews)
                     </div>
-                    <div className='flex items-center gap-1'>
-                        <Users className='w-4 h-4' />
-                        <span className='font-semibold text-foreground'>{followerCount}</span>
-                        followers
-                    </div>
-                    <div className='flex items-center gap-1'>
-                         <span className='font-semibold text-foreground'>{followingCount}</span>
-                        following
-                    </div>
                 </div>
               </div>
             </div>
@@ -612,5 +571,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
